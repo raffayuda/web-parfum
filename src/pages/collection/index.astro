@@ -5,7 +5,7 @@ import ArrowLink from '../../components/ui/ArrowLink.astro';
 import Section from '../../components/ui/Section.astro';
 import FragranceCard from '../../components/FragranceCard.astro';
 import DiscoverySet from '../../components/DiscoverySet.astro';
-import { families, fragrances } from '../../data/fragrances';
+import { families, fragrances, type Fragrance } from '../../data/fragrances';
 import { resolvePublicImageUrl } from '../../data/images';
 import { prisma } from '../../../server/src/db';
 
@@ -33,9 +33,10 @@ try {
 const getTxt = (id: string, fallback: string) => dbElements[id] || fallback;
 
 // 100% Dynamic Perfume Catalogue from PostgreSQL
-const enrichedFragrances = (dbPerfumes.length > 0 ? dbPerfumes : fragrances).map((item: any) => {
+const enrichedFragrances: Fragrance[] = (dbPerfumes.length > 0 ? dbPerfumes : fragrances).map((item: any) => {
   const staticFrag = fragrances.find((f) => f.slug === item.slug);
   return {
+    ...(item.id ? { id: item.id } : {}),
     slug: item.slug,
     edition: item.edition,
     name: item.name,
@@ -43,18 +44,26 @@ const enrichedFragrances = (dbPerfumes.length > 0 ? dbPerfumes : fragrances).map
     tagline: item.tagline,
     description: item.description,
     price: Number(item.price),
-    volume: item.volume || '50 ml',
-    concentration: item.concentration || 'Extrait de parfum, 20%',
+    volume: item.volume || '30 ml',
+    concentration: item.concentration || 'Eau de parfum, 20%',
     isAvailable: item.isAvailable !== undefined ? item.isAvailable : true,
     bottle: resolvePublicImageUrl(item.bottleImage || item.bottle || staticFrag?.bottle),
     bottleAlt: item.bottleAlt || `${item.name} Bottle`,
     card: resolvePublicImageUrl(item.bottleImage || item.card || staticFrag?.card),
     cardAlt: item.cardAlt || `${item.name} Card`,
-    macro: resolvePublicImageUrl(item.macroImage || item.macro || staticFrag?.macro, '/images/macro-vetiver.jpg'),
-    macroAlt: item.macroAlt || `${item.name} Macro`,
+    macro: resolvePublicImageUrl(item.macroImage || item.macro || staticFrag?.macro, '/images/products/emerald-box.webp'),
+    macroAlt: item.macroAlt || `${item.name} Box`,
     notes: (item.notes as any) || staticFrag?.notes || { top: [], heart: [], base: [] },
     material: (item.material as any) || staticFrag?.material || { name: '', origin: '', phrase: '' },
-    story: item.story || staticFrag?.story || [],
+    story: Array.isArray(item.story) ? item.story : staticFrag?.story || [],
+    quote: (item.quote as any) || staticFrag?.quote || { text: '', attribution: '' },
+    performance: (item.performance as any) || staticFrag?.performance || {
+      concentration: '20%',
+      maceration: 'Enam minggu',
+      longevity: '7 sampai 9 jam',
+      sillage: 'Moderate',
+    },
+    related: item.relatedSlugs || item.related || staticFrag?.related || [],
   };
 });
 
