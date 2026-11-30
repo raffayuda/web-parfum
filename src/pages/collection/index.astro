@@ -60,14 +60,48 @@ const enrichedFragrances = (dbPerfumes.length > 0 ? dbPerfumes : fragrances).map
 
 const filterActive = 'border-accent text-ink';
 const filterIdle = 'border-transparent text-muted hover:text-ink';
+const siteUrl = (Astro.site ? Astro.site.toString() : Astro.url.origin).replace(/\/$/, '');
+
+const collectionSchemas = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Koleksi Parfum OMOO 30 ml',
+    url: `${siteUrl}/collection/`,
+    description: 'Empat komposisi Eau de Parfum OMOO 30 ml: Emerald, Golden de Brume, Rare, dan Youth & Lumina.',
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: enrichedFragrances.map((item: any, idx: number) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        url: `${siteUrl}/collection/${item.slug}/`,
+        name: `${item.name} (${item.volume})`,
+        image: `${siteUrl}${item.bottle.startsWith('/') ? item.bottle : `/${item.bottle}`}`,
+      })),
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: `${siteUrl}/` },
+      { '@type': 'ListItem', position: 2, name: 'Collection', item: `${siteUrl}/collection/` },
+    ],
+  },
+];
 ---
 
 <BaseLayout
-  title="Collection"
-  description="Empat eau de parfum Omoo 30 ml: Emerald, Golden de Brume, Rare, dan Youth & Lumina."
+  title="Koleksi Parfum 30 ml"
+  description="Jelajahi koleksi lengkap Eau de Parfum 30 ml OMOO: Emerald, Golden de Brume, Rare, dan Youth & Lumina. Terdaftar BPOM & bersertifikat Halal."
+  keywords="koleksi parfum OMOO, katalog parfum 30 ml, harga parfum OMOO, Emerald, Golden de Brume, Rare, Youth & Lumina"
+  ogImage="/images/products/trio-editorial.webp"
+  ogImageAlt="Koleksi lengkap Eau de Parfum 30 ml OMOO"
+  schemas={collectionSchemas}
 >
   <PageHeader
     deck={getTxt('collection-deck', 'Empat komposisi eau de parfum 30 ml. Masing-masing dibangun dari karakter aroma yang tegas, lembut, dan tahan lama.')}
+    deckEditableId="collection-deck"
   >
     <Fragment slot="title">
       <span data-editable-id="collection-title">{getTxt('collection-title', 'The collection.')}</span>

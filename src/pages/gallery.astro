@@ -8,11 +8,33 @@ import { getGalleryItems } from '../../server/src/utils/gallery';
 export const prerender = false;
 
 const items = await getGalleryItems();
+const siteUrl = (Astro.site ? Astro.site.toString() : Astro.url.origin).replace(/\/$/, '');
+const gallerySchemas = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ImageGallery',
+    name: 'Galeri & Dokumentasi OMOO',
+    url: `${siteUrl}/gallery/`,
+    description: 'Dokumentasi koleksi botol, kemasan 30 ml, dan arsip visual OMOO Perfumery Studio Jakarta.',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: `${siteUrl}/` },
+      { '@type': 'ListItem', position: 2, name: 'Gallery', item: `${siteUrl}/gallery/` },
+    ],
+  },
+];
 ---
 
 <BaseLayout
-  title="Gallery — OMOO"
-  description="Dokumentasi proses pembuatan, eksperimen aroma, dan kegiatan kolaborasi OMOO."
+  title="Galeri & Dokumentasi"
+  description="Dokumentasi visual koleksi Eau de Parfum 30 ml, kemasan eksklusif, dan arsip studio OMOO Jakarta."
+  keywords="galeri OMOO, foto botol parfum OMOO, kemasan 30 ml OMOO"
+  ogImage="/images/products/emerald-lifestyle.webp"
+  ogImageAlt="Galeri Koleksi OMOO Eau de Parfum 30 ml"
+  schemas={gallerySchemas}
 >
   <PageHeader
     deck="Dokumentasi proses pembuatan, momen kolaborasi event, dan arsip visual perjalanan awal OMOO."

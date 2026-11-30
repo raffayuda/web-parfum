@@ -226,19 +226,24 @@ const discoverySubtitle =
 const discoveryPrice = Number(discoverySec?.contentData?.price || 195000);
 const discoveryCtaText = discoverySec?.contentData?.ctaText || 'Pesan Discovery Set';
 
-const schema = {
+const siteUrl = (Astro.site ? Astro.site.toString() : Astro.url.origin).replace(/\/$/, '');
+
+const orgSchema = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
-  name: 'Omoo',
-  url: 'https://omoo.studio',
+  name: 'OMOO',
+  alternateName: 'OMOO Perfumery Studio',
+  url: siteUrl,
+  logo: `${siteUrl}/images/omoo-logo.png`,
+  image: `${siteUrl}/og.jpg`,
   email: site.email,
   sameAs: site.socials.map((social) => social.href),
   contactPoint: {
     '@type': 'ContactPoint',
-    contactType: 'customer care',
+    contactType: 'customer service',
     email: site.email,
     telephone: site.whatsapp.display,
-    availableLanguage: ['Indonesian', 'English', 'French'],
+    availableLanguage: ['Indonesian', 'English'],
   },
   address: {
     '@type': 'PostalAddress',
@@ -249,12 +254,34 @@ const schema = {
     addressCountry: 'ID',
   },
 };
+
+const websiteSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'OMOO',
+  url: siteUrl,
+  inLanguage: 'id-ID',
+  description: 'Rumah parfum independen dari Jakarta. Empat komposisi Eau de Parfum 30 ml: Emerald, Golden de Brume, Rare, dan Youth & Lumina.',
+};
+
+const itemListSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Koleksi Eau de Parfum OMOO 30 ml',
+  itemListElement: allActivePerfumes.map((p: any, idx: number) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    url: `${siteUrl}/collection/${p.slug}/`,
+    name: p.name,
+  })),
+};
 ---
 
 <BaseLayout
-  title="Perfume, made slowly"
-  description="Omoo adalah rumah parfum kecil di Jakarta. Enam komposisi extrait de parfum, diracik dari material pilihan, dibuat perlahan."
-  schema={schema}
+  title="Rumah Parfum Independen Jakarta — Eau de Parfum 30 ml"
+  description="OMOO adalah rumah parfum independen di Jakarta. Temukan empat komposisi Eau de Parfum 30 ml — Emerald, Golden de Brume, Rare, dan Youth & Lumina — terdaftar BPOM & Halal."
+  keywords="OMOO parfum, parfum lokal Jakarta, Emerald OMOO, Golden de Brume, Rare parfum, Youth & Lumina, eau de parfum 30 ml, parfum BPOM Halal"
+  schemas={[orgSchema, websiteSchema, itemListSchema]}
 >
   {showHero && (
   <section class="relative overflow-hidden pb-[clamp(3rem,6vw,5rem)] pt-[clamp(1.5rem,4vw,3rem)]" data-section-template="HERO_EDITORIAL" data-section-name="Hero Editorial">

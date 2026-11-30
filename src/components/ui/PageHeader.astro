@@ -3,10 +3,11 @@ import Container from './Container.astro';
 
 interface Props {
   deck?: string;
+  deckEditableId?: string;
   class?: string;
 }
 
-const { deck, class: className } = Astro.props;
+const { deck, deckEditableId, class: className } = Astro.props;
 ---
 
 <Container>
@@ -17,7 +18,15 @@ const { deck, class: className } = Astro.props;
     >
       <slot name="title" />
     </h1>
-    {deck && <p data-page-deck class="mt-[clamp(1.5rem,3vw,2.25rem)] max-w-[46ch] text-[clamp(1rem,1.25vw,1.15rem)] leading-[1.65] text-muted">{deck}</p>}
+    {(deck || Astro.slots.has('deck')) && (
+      <p
+        data-page-deck
+        data-editable-id={deckEditableId}
+        class="mt-[clamp(1.5rem,3vw,2.25rem)] max-w-[46ch] text-[clamp(1rem,1.25vw,1.15rem)] leading-[1.65] text-muted"
+      >
+        {Astro.slots.has('deck') ? <slot name="deck" /> : deck}
+      </p>
+    )}
     <slot />
   </header>
 </Container>

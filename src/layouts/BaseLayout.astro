@@ -15,48 +15,76 @@ import { InlineVisualEditor } from '../components/admin/InlineVisualEditor';
 interface Props {
   title?: string;
   description?: string;
+  keywords?: string;
   ogType?: 'website' | 'article' | 'product';
+  ogImage?: string;
+  ogImageAlt?: string;
   noindex?: boolean;
   schema?: Record<string, unknown>;
+  schemas?: Record<string, unknown>[];
 }
 
 const {
   title,
-  description = 'Omoo adalah rumah parfum kecil di Jakarta. Enam komposisi extrait de parfum, diracik dari material pilihan, satu per satu.',
+  description = 'OMOO adalah rumah parfum independen dari Jakarta. Empat komposisi Eau de Parfum 30 ml — Emerald, Golden de Brume, Rare, dan Youth & Lumina — diracik dalam batch kecil dengan ketelitian aroma.',
+  keywords = 'OMOO parfum, parfum lokal Jakarta, eau de parfum 30 ml, Emerald OMOO, Golden de Brume, Rare parfum, Youth & Lumina, parfum tahan lama Indonesia, BPOM halal parfum',
   ogType = 'website',
+  ogImage: customOgImage,
+  ogImageAlt = 'Koleksi Eau de Parfum 30 ml OMOO dari Jakarta.',
   noindex = false,
   schema,
+  schemas = [],
 } = Astro.props;
 
 const siteName = 'OMOO';
-const pageTitle = title ? `${title} | ${siteName}` : `${siteName} | Perfume, made slowly`;
-const canonical = new URL(Astro.url.pathname, Astro.site);
-const ogImage = new URL('/og.jpg', Astro.site);
+const normalizedTitle = title ? title.replace(/\s*[—|-]\s*OMOO\s*$/i, '').trim() : '';
+const pageTitle = normalizedTitle
+  ? normalizedTitle.toUpperCase().includes('OMOO')
+    ? normalizedTitle
+    : `${normalizedTitle} | ${siteName}`
+  : `${siteName} | Rumah Parfum Independen Jakarta — Eau de Parfum 30 ml`;
+
+const siteOrigin = Astro.site || Astro.url.origin;
+const canonical = new URL(Astro.url.pathname, siteOrigin);
+const resolvedOgPath = customOgImage && !customOgImage.startsWith('data:') ? customOgImage : '/og.jpg';
+const ogImage = new URL(resolvedOgPath, siteOrigin);
+const allSchemas = [...(schema ? [schema] : []), ...schemas];
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
+    <meta name="keywords" content={keywords} />
+    <meta name="author" content="OMOO Perfumery Studio" />
+    <meta
+      name="robots"
+      content={noindex
+        ? 'noindex, nofollow'
+        : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'}
+    />
     <link rel="canonical" href={canonical} />
-    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="sitemap" href="/sitemap.xml" />
 
     <meta property="og:site_name" content={siteName} />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta property="og:type" content={ogType} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
-    <meta property="og:image:alt" content="Koleksi botol parfum OMOO di ruang peracikan Jakarta." />
+    <meta property="og:image:alt" content={ogImageAlt} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
 
     <meta name="theme-color" content="#e9eae3" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f120b" media="(prefers-color-scheme: dark)" />
@@ -96,7 +124,9 @@ const ogImage = new URL('/og.jpg', Astro.site);
       document.addEventListener('DOMContentLoaded', resetVeil);
     </script>
 
-    {schema && <script type="application/ld+json" set:html={JSON.stringify(schema)} />}
+    {allSchemas.map((s) => (
+      <script type="application/ld+json" set:html={JSON.stringify(s)} />
+    ))}
     <slot name="head" />
   </head>
 

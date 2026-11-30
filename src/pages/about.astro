@@ -109,13 +109,38 @@ const defaultPillars = [
 ];
 
 const pillars = dbPillars && dbPillars.length > 0 && !hasLegacyYears ? dbPillars : defaultPillars;
+const siteUrl = (Astro.site ? Astro.site.toString() : Astro.url.origin).replace(/\/$/, '');
+const aboutSchemas = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: 'Tentang OMOO — Rumah Parfum Independen Jakarta',
+    url: `${siteUrl}/about/`,
+    description: 'Mengenal OMOO: rumah parfum independen baru di Jakarta dengan empat komposisi Eau de Parfum 30 ml.',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: `${siteUrl}/` },
+      { '@type': 'ListItem', position: 2, name: 'About Us', item: `${siteUrl}/about/` },
+    ],
+  },
+];
 ---
 
 <BaseLayout
-  title="About Us — OMOO"
-  description="Mengenal OMOO: rumah parfum independen baru di Jakarta yang lahir dari kesungguhan meracik empat karakter aroma 30 ml."
+  title="Tentang Kami"
+  description="Mengenal OMOO: rumah parfum independen dari Jakarta yang meracik empat komposisi 30 ml — Emerald, Golden de Brume, Rare, dan Youth & Lumina."
+  keywords="tentang OMOO, brand parfum Jakarta, rumah parfum independen Indonesia, OMOO Perfumery Studio"
+  ogImage="/images/products/trio-editorial.webp"
+  ogImageAlt="Koleksi Perdana OMOO Eau de Parfum 30 ml"
+  schemas={aboutSchemas}
 >
-  <PageHeader deck={getTxt('about-deck', 'OMOO adalah rumah parfum independen yang memulai bab pertamanya dari Jakarta. Kami meracik empat komposisi 30 ml dalam batch kecil dengan ketelitian dan karakter yang jujur.')}>
+  <PageHeader
+    deck={getTxt('about-deck', 'OMOO adalah rumah parfum independen yang memulai bab pertamanya dari Jakarta. Kami meracik empat komposisi 30 ml dalam batch kecil dengan ketelitian dan karakter yang jujur.')}
+    deckEditableId="about-deck"
+  >
     <Fragment slot="title">
       <span data-editable-id="about-title">{getTxt('about-title', 'Lahir untuk aroma yang jujur.')}</span>
     </Fragment>

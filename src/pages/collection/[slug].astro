@@ -110,24 +110,53 @@ const details = [
   { label: 'Concentration', value: fragrance.performance.concentration },
 ];
 
-const schema = {
-  '@context': 'https://schema.org',
-  '@type': 'Product',
-  name: fragrance.name,
-  description: fragrance.description,
-  brand: { '@type': 'Brand', name: 'Omoo' },
-  sku: fragrance.edition,
-  offers: {
-    '@type': 'Offer',
-    price: fragrance.price,
-    priceCurrency: 'IDR',
-    availability: 'https://schema.org/InStock',
-    url: `https://omoo.studio/collection/${fragrance.slug}/`,
+const siteUrl = (Astro.site ? Astro.site.toString() : Astro.url.origin).replace(/\/$/, '');
+const productUrl = `${siteUrl}/collection/${fragrance.slug}/`;
+const productImageUrls = productGallery
+  .map((g) => g.url)
+  .filter((u) => u && !u.startsWith('data:'))
+  .map((u) => (u.startsWith('http') ? u : `${siteUrl}${u.startsWith('/') ? u : `/${u}`}`));
+
+const productSchemas = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: `${fragrance.name} — ${fragrance.volume}`,
+    description: fragrance.description,
+    image: productImageUrls.length > 0 ? productImageUrls : [`${siteUrl}/og.jpg`],
+    brand: { '@type': 'Brand', name: 'OMOO' },
+    sku: fragrance.edition,
+    category: `Perfume / ${fragrance.family}`,
+    offers: {
+      '@type': 'Offer',
+      price: fragrance.price,
+      priceCurrency: 'IDR',
+      availability: isAvailable ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      itemCondition: 'https://schema.org/NewCondition',
+      url: productUrl,
+    },
   },
-};
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: `${siteUrl}/` },
+      { '@type': 'ListItem', position: 2, name: 'Collection', item: `${siteUrl}/collection/` },
+      { '@type': 'ListItem', position: 3, name: fragrance.name, item: productUrl },
+    ],
+  },
+];
 ---
 
-<BaseLayout title={fragrance.name} description={fragrance.description} ogType="product" schema={schema}>
+<BaseLayout
+  title={`${fragrance.name} (${fragrance.volume})`}
+  description={`${fragrance.name} ${fragrance.volume} Eau de Parfum oleh OMOO — ${fragrance.description}`}
+  keywords={`${fragrance.name}, parfum ${fragrance.name} OMOO, ${fragrance.family} perfume, parfum ${fragrance.volume} Jakarta, ${fragrance.material.name}`}
+  ogType="product"
+  ogImage={!fragrance.bottle.startsWith('data:') ? fragrance.bottle : '/og.jpg'}
+  ogImageAlt={fragrance.bottleAlt || `${fragrance.name} Eau de Parfum 30 ml oleh OMOO`}
+  schemas={productSchemas}
+>
   <div class="mx-auto w-full max-w-page px-gutter pt-6">
     <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-[0.65rem] uppercase tracking-[0.1em] text-muted">
       <a href="/collection/" class="transition-colors hover:text-ink">Collection</a>

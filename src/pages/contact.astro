@@ -114,13 +114,60 @@ const dynamicFaqs = (contactFaqSec?.contentData?.faqs || []).map((f: any) => ({
   answer: f.a || f.answer,
 }));
 const allFaqs = dynamicFaqs.length > 0 ? dynamicFaqs : faq;
+
+const siteUrl = (Astro.site ? Astro.site.toString() : Astro.url.origin).replace(/\/$/, '');
+const contactSchemas = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Store',
+    name: officeTitle,
+    url: `${siteUrl}/contact/`,
+    image: `${siteUrl}/og.jpg`,
+    email,
+    telephone: whatsappDisplay,
+    hasMap: googleMapsExternalUrl,
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: street,
+      addressLocality: city,
+      addressCountry: 'ID',
+    },
+    geo: {
+      '@type': 'GeoCoordinates',
+      latitude: mapLat,
+      longitude: mapLng,
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: allFaqs.map((f: any) => ({
+      '@type': 'Question',
+      name: f.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: f.answer,
+      },
+    })),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: `${siteUrl}/` },
+      { '@type': 'ListItem', position: 2, name: 'Contact', item: `${siteUrl}/contact/` },
+    ],
+  },
+];
 ---
 
 <BaseLayout
-  title="Kontak"
-  description="Lokasi kantor & studio OMOO di peta, atau hubungi kami lewat WhatsApp dan email untuk informasi koleksi dan pemesanan."
+  title="Kontak & Lokasi Studio"
+  description={`Lokasi ${officeTitle} (${street}, ${city}), peta Google Maps, jam operasional, serta WhatsApp dan email resmi OMOO.`}
+  keywords="kontak OMOO parfum, lokasi studio OMOO Jakarta, alamat OMOO, WhatsApp OMOO"
+  schemas={contactSchemas}
 >
-  <PageHeader deck={headerDeck}>
+  <PageHeader deck={headerDeck} deckEditableId="contact-deck">
     <Fragment slot="title">
       {headerTitle ? (
         <span data-editable-id="contact-title">{headerTitle}</span>
