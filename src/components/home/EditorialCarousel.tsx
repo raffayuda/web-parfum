@@ -30,7 +30,6 @@ export const EditorialCarousel: React.FC<EditorialCarouselProps> = ({
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const [imageFitMap, setImageFitMap] = useState<Record<string, 'cover' | 'contain'>>({});
   const touchStartX = useRef<number | null>(null);
 
   const safeIndex = activeIndex % slides.length;
@@ -56,15 +55,6 @@ export const EditorialCarousel: React.FC<EditorialCarouselProps> = ({
     const timer = setInterval(goNext, autoplayMs);
     return () => clearInterval(timer);
   }, [isPaused, slides.length, autoplayMs, goNext]);
-
-  const handleImageLoad = (slideId: string, e: React.SyntheticEvent<HTMLImageElement>) => {
-    const img = e.currentTarget;
-    if (!img.naturalWidth || !img.naturalHeight) return;
-    const ratio = img.naturalWidth / img.naturalHeight;
-    // Tall portrait images (< 0.65) keep full bottle visible via contain + blurred backdrop
-    const fit: 'cover' | 'contain' = ratio < 0.65 ? 'contain' : 'cover';
-    setImageFitMap((prev) => (prev[slideId] === fit ? prev : { ...prev, [slideId]: fit }));
-  };
 
   const glowClass = TONE_GLOW[activeSlide?.accentTone || 'gold'] || TONE_GLOW.gold;
 
@@ -141,7 +131,6 @@ export const EditorialCarousel: React.FC<EditorialCarouselProps> = ({
               {slides.map((slide, idx) => {
                 const isActive = idx === safeIndex;
                 const mainUrl = resolvePublicImageUrl(slide.mainImage);
-                const fit = imageFitMap[slide.id] || 'cover';
 
                 return (
                   <a
@@ -155,23 +144,11 @@ export const EditorialCarousel: React.FC<EditorialCarouselProps> = ({
                         : 'opacity-0 scale-[1.03] z-0 pointer-events-none'
                     }`}
                   >
-                    {/* Soft blurred fill so tall bottles stay uncropped without stark empty bars */}
-                    {fit === 'contain' && (
-                      <img
-                        src={mainUrl}
-                        alt=""
-                        aria-hidden="true"
-                        className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl"
-                      />
-                    )}
                     <img
                       src={mainUrl}
                       alt={slide.mainAlt || slide.title}
                       loading={idx === 0 ? 'eager' : 'lazy'}
-                      onLoad={(e) => handleImageLoad(slide.id, e)}
-                      className={`relative h-full w-full ${
-                        fit === 'contain' ? 'object-contain p-3 sm:p-5' : 'object-cover object-center'
-                      }`}
+                      className="relative h-full w-full object-cover object-center"
                     />
                   </a>
                 );

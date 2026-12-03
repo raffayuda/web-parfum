@@ -29,12 +29,10 @@ export const ProductGalleryViewer: React.FC<ProductGalleryViewerProps> = ({
         ];
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const [fitMap, setFitMap] = useState<Record<number, 'cover' | 'contain'>>({});
 
   const currentIndex = activeIndex % safeImages.length;
   const activeImage = safeImages[currentIndex];
   const resolvedActiveUrl = resolvePublicImageUrl(activeImage.url);
-  const activeFit = fitMap[currentIndex] || 'cover';
 
   const handlePrev = useCallback(() => {
     setActiveIndex((prev) => (prev - 1 + safeImages.length) % safeImages.length);
@@ -44,38 +42,15 @@ export const ProductGalleryViewer: React.FC<ProductGalleryViewerProps> = ({
     setActiveIndex((prev) => (prev + 1) % safeImages.length);
   }, [safeImages.length]);
 
-  const handleImageLoad = (idx: number, e: React.SyntheticEvent<HTMLImageElement>) => {
-    const img = e.currentTarget;
-    if (!img.naturalWidth || !img.naturalHeight) return;
-    const ratio = img.naturalWidth / img.naturalHeight;
-    // Tall portrait images (< 0.65) use contain over ambient blur so bottles/flowers aren't cropped
-    const fit: 'cover' | 'contain' = ratio < 0.65 ? 'contain' : 'cover';
-    setFitMap((prev) => (prev[idx] === fit ? prev : { ...prev, [idx]: fit }));
-  };
-
   return (
     <div className="space-y-4">
       {/* Main Interactive Product Stage */}
-      <div className="group relative aspect-[4/5] w-full overflow-hidden rounded-t-[190px] rounded-b-2xl border border-line/70 bg-surface shadow-[0_24px_60px_-30px_color-mix(in_srgb,var(--color-ink)_25%,transparent)]">
-        {activeFit === 'contain' && (
-          <img
-            src={resolvedActiveUrl}
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl"
-          />
-        )}
-
+      <div className="group relative aspect-[4/5] w-full overflow-hidden rounded-t-[135px] sm:rounded-t-[190px] rounded-b-2xl border border-line/70 bg-surface shadow-[0_24px_60px_-30px_color-mix(in_srgb,var(--color-ink)_25%,transparent)]">
         <img
           key={resolvedActiveUrl}
           src={resolvedActiveUrl}
           alt={activeImage.alt || productName}
-          onLoad={(e) => handleImageLoad(currentIndex, e)}
-          className={`relative h-full w-full transition-all duration-500 animate-in fade-in ${
-            activeFit === 'contain'
-              ? 'object-contain p-3 sm:p-5'
-              : 'object-cover object-center group-hover:scale-[1.02]'
-          }`}
+          className="relative h-full w-full object-cover object-center transition-all duration-500 animate-in fade-in group-hover:scale-[1.02]"
         />
 
         {/* Subtle label & photo index badge */}
