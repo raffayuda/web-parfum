@@ -7,7 +7,7 @@ import vercel from '@astrojs/vercel';
 export default defineConfig({
   site: process.env.PUBLIC_SITE_URL || 'https://omoo.web.id',
   output: 'server',
-  adapter: vercel(),
+  adapter: vercel({ maxDuration: 60 }),
   integrations: [icon(), react()],
   vite: {
     plugins: [tailwindcss()],

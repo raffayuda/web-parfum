@@ -83,6 +83,40 @@ const AdminDashboardInner: React.FC = () => {
     };
 
     checkSession();
+  }, []);
+
+  // Automatically sync daily backup once per Jakarta day when an admin is active in dashboard
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const todayKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+
+    try {
+      if (localStorage.getItem('omoo_daily_backup_synced_date') === todayKey) {
+        return;
+      }
+    } catch {}
+
+    api
+      .syncDailyBackup()
+      .then((res) => {
+        if (res?.success) {
+          try {
+            localStorage.setItem('omoo_daily_backup_synced_date', res.todayKey || todayKey);
+          } catch {}
+          if (res.createdToday) {
+            queryClient.invalidateQueries({ queryKey: ['admin-backups'] });
+          }
+        }
+      })
+      .catch(() => {});
+  }, [isAuthenticated]);
+
+  useEffect(() => {
 
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);

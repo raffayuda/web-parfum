@@ -5,27 +5,45 @@ import {
   deleteBackupById,
   ensureDailyBackupAndPrune,
   getBackupJsonById,
+  getJakartaDateKey,
   listBackups,
   pruneExpiredBackups,
 } from '../utils/backup';
 
 export const backupsRoute = new Elysia({ prefix: '/backups' })
-  // List backups (also ensures daily backup exists & prunes > 7 days automatically)
+  // List backups fast (non-blocking) & prune expired (> 7 days)
   .get('/', async ({ set }) => {
     try {
-      const syncInfo = await ensureDailyBackupAndPrune();
+      const prunedCount = await pruneExpiredBackups(RETENTION_DAYS);
       const backups = await listBackups();
+      const todayKey = getJakartaDateKey();
+      const hasTodayBackup = backups.some((b) => b.backupDate === todayKey);
 
       return {
         success: true,
         retentionDays: RETENTION_DAYS,
-        createdToday: syncInfo.createdToday,
-        prunedCount: syncInfo.prunedCount,
+        todayKey,
+        hasTodayBackup,
+        prunedCount,
         data: backups,
       };
     } catch (e: any) {
       set.status = 500;
       return { success: false, message: e.message || 'Gagal memuat daftar backup.' };
+    }
+  })
+
+  // Background auto-sync daily backup (called by Admin Dashboard & Backups tab)
+  .post('/sync-daily', async ({ set }) => {
+    try {
+      const result = await ensureDailyBackupAndPrune();
+      return {
+        success: true,
+        ...result,
+      };
+    } catch (e: any) {
+      set.status = 500;
+      return { success: false, message: e.message || 'Gagal menyinkronkan backup harian.' };
     }
   })
 

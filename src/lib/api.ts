@@ -138,6 +138,7 @@ export const api = {
 
   // Database Backups (Daily Auto + 7-Day Retention)
   getBackups: () => fetcher('/backups'),
+  syncDailyBackup: () => fetcher('/backups/sync-daily', { method: 'POST' }),
   runManualBackup: () => fetcher('/backups/run', { method: 'POST' }),
   pruneBackups: () => fetcher('/backups/prune', { method: 'POST' }),
   deleteBackup: (id: string) => fetcher(`/backups/${id}`, { method: 'DELETE' }),

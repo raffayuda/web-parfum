@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { Button } from '../../components/ui/react/Button';
 import { Table } from '../../components/ui/react/Table';
+import { Modal } from '../../components/ui/react/Modal';
 import {
   Database,
   Download,
@@ -11,6 +12,8 @@ import {
   Clock,
   ShieldCheck,
   Plus,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -22,11 +25,41 @@ const formatBytes = (bytes: number) => {
 
 export const BackupsTab: React.FC = () => {
   const queryClient = useQueryClient();
+  const autoSyncedRef = useRef(false);
+  const [backupToDelete, setBackupToDelete] = useState<any>(null);
 
-  const { data: backupsRes, isLoading, refetch } = useQuery({
+  const {
+    data: backupsRes,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['admin-backups'],
     queryFn: () => api.getBackups(),
+    retry: 2,
   });
+
+  const syncDailyMutation = useMutation({
+    mutationFn: () => api.syncDailyBackup(),
+    onSuccess: (res) => {
+      if (res?.success) {
+        queryClient.invalidateQueries({ queryKey: ['admin-backups'] });
+        if (res.createdToday) {
+          toast.success('Backup otomatis harian untuk hari ini berhasil dibuat.');
+        }
+      }
+    },
+  });
+
+  // Ensure today's daily backup runs automatically in background if missing
+  useEffect(() => {
+    if (!backupsRes?.success) return;
+    if (backupsRes.hasTodayBackup === false && !autoSyncedRef.current && !syncDailyMutation.isPending) {
+      autoSyncedRef.current = true;
+      syncDailyMutation.mutate();
+    }
+  }, [backupsRes?.success, backupsRes?.hasTodayBackup]);
 
   const runBackupMutation = useMutation({
     mutationFn: () => api.runManualBackup(),
@@ -59,6 +92,7 @@ export const BackupsTab: React.FC = () => {
     onSuccess: (res) => {
       if (res.success) {
         toast.success('Backup berhasil dihapus.');
+        setBackupToDelete(null);
         queryClient.invalidateQueries({ queryKey: ['admin-backups'] });
       } else {
         toast.error(res.message || 'Gagal menghapus backup.');
@@ -70,11 +104,12 @@ export const BackupsTab: React.FC = () => {
   const backups: any[] = backupsRes?.data || [];
   const retentionDays: number = backupsRes?.retentionDays || 7;
   const totalSize = backups.reduce((sum, b) => sum + (Number(b.sizeBytes) || 0), 0);
+  const apiFailed = isError || (backupsRes && backupsRes.success === false);
 
   if (isLoading) {
     return (
       <div className="p-8 text-center text-muted text-xs uppercase tracking-[0.1em]">
-        Memeriksa dan menyinkronkan backup harian...
+        Memuat daftar snapshot backup database...
       </div>
     );
   }
@@ -92,7 +127,7 @@ export const BackupsTab: React.FC = () => {
           </div>
           <p className="text-xs text-muted mt-0.5 max-w-2xl leading-relaxed">
             Snapshot database terkompresi dibuat otomatis setiap hari (pukul 09:00 WIB via Vercel
-            Cron &amp; pengecekan harian saat dashboard dibuka). Data yang melewati{' '}
+            Cron &amp; pengecekan harian otomatis saat Admin membuka dashboard). Data yang melewati{' '}
             <strong className="text-ink">{retentionDays} hari</strong> akan dihapus otomatis agar
             penyimpanan tetap ringan.
           </p>
@@ -101,7 +136,10 @@ export const BackupsTab: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => refetch()}
+            onClick={() => {
+              autoSyncedRef.current = false;
+              refetch();
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-2 border border-line bg-surface/40 hover:bg-surface text-xs uppercase tracking-wider text-ink transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 text-muted" />
@@ -125,6 +163,32 @@ export const BackupsTab: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {/* Explicit Error Alert if API failed */}
+      {apiFailed && (
+        <div className="p-4 border border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold">Gagal memuat daftar backup dari server.</p>
+              <p className="opacity-85 mt-0.5">
+                {(error as any)?.message || backupsRes?.message || 'Koneksi ke endpoint /api/backups gagal atau timeout.'}
+              </p>
+            </div>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+            Coba Lagi
+          </Button>
+        </div>
+      )}
+
+      {/* Background Daily Sync Notice */}
+      {syncDailyMutation.isPending && (
+        <div className="p-3.5 border border-accent/40 bg-accent-fill/15 text-ink text-xs flex items-center gap-2.5">
+          <Loader2 className="w-4 h-4 text-accent animate-spin shrink-0" />
+          <span>Sedang membuat snapshot backup otomatis harian untuk hari ini...</span>
+        </div>
+      )}
 
       {/* KPI Status Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -214,7 +278,7 @@ export const BackupsTab: React.FC = () => {
                   <a
                     href={api.getBackupDownloadUrl(b.id)}
                     download
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-line bg-bg hover:border-ink text-[0.65rem] font-semibold uppercase tracking-wider text-ink transition-colors"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-line bg-bg hover:border-ink text-[0.65rem] font-semibold uppercase tracking-wider text-ink transition-colors"
                   >
                     <Download className="w-3.5 h-3.5 text-accent" />
                     <span>Unduh JSON</span>
@@ -222,11 +286,7 @@ export const BackupsTab: React.FC = () => {
                   <button
                     type="button"
                     disabled={deleteMutation.isPending}
-                    onClick={() => {
-                      if (window.confirm(`Hapus backup tanggal ${b.backupDate}?`)) {
-                        deleteMutation.mutate(b.id);
-                      }
-                    }}
+                    onClick={() => setBackupToDelete(b)}
                     className="inline-flex items-center justify-center w-9 h-9 border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 hover:border-red-500 text-red-600 dark:text-red-400 transition-colors cursor-pointer disabled:opacity-50"
                     title="Hapus backup ini"
                     aria-label="Hapus backup ini"
@@ -239,6 +299,38 @@ export const BackupsTab: React.FC = () => {
           );
         })}
       </Table>
+
+      {/* Modal Konfirmasi Hapus Backup */}
+      <Modal
+        isOpen={!!backupToDelete}
+        onClose={() => setBackupToDelete(null)}
+        title="Konfirmasi Hapus Backup"
+        maxWidth="sm"
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+            <p className="text-xs leading-relaxed text-ink">
+              Apakah Anda yakin ingin menghapus snapshot backup tanggal{' '}
+              <strong>{backupToDelete?.backupDate}</strong>? Data snapshot tersebut tidak dapat
+              dipulihkan setelah dihapus.
+            </p>
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-line">
+            <Button type="button" variant="ghost" onClick={() => setBackupToDelete(null)}>
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              isLoading={deleteMutation.isPending}
+              onClick={() => backupToDelete && deleteMutation.mutate(backupToDelete.id)}
+            >
+              Ya, Hapus Backup
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

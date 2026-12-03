@@ -222,6 +222,28 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
     checkIncomingPayments();
     const intervalId = setInterval(checkIncomingPayments, 15000);
+
+    // Ensure today's daily backup exists once per Jakarta day when an admin opens any /admin page
+    try {
+      const todayKey = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+      if (localStorage.getItem('omoo_daily_backup_synced_date') !== todayKey) {
+        api
+          .syncDailyBackup()
+          .then((res) => {
+            if (res?.success) {
+              try {
+                localStorage.setItem('omoo_daily_backup_synced_date', res.todayKey || todayKey);
+              } catch {}
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {}
     // Keep admin session alive (triggers BetterAuth sliding updateAge) and verify session validity every 15 minutes
     const sessionKeepAliveId = setInterval(async () => {
       try {

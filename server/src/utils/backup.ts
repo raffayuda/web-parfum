@@ -33,33 +33,74 @@ export function getJakartaDateKey(date: Date = new Date()): string {
   }).format(date);
 }
 
-async function getOrCreateBackupContainerPage() {
-  let page = await prisma.page.findUnique({
+async function getOrCreateBackupContainerPageId(): Promise<string> {
+  const existing = await prisma.page.findUnique({
     where: { slug: BACKUP_PAGE_SLUG },
-    include: {
-      sections: {
-        orderBy: { createdAt: 'desc' },
-      },
-    },
+    select: { id: true },
   });
 
-  if (!page) {
-    page = await prisma.page.create({
-      data: {
-        slug: BACKUP_PAGE_SLUG,
-        title: 'Database Backups',
-        description: 'Snapshot backup database harian otomatis dengan retensi 7 hari.',
-        isActive: false,
-      },
-      include: {
-        sections: {
-          orderBy: { createdAt: 'desc' },
-        },
-      },
-    });
-  }
+  if (existing) return existing.id;
 
-  return page;
+  const created = await prisma.page.create({
+    data: {
+      slug: BACKUP_PAGE_SLUG,
+      title: 'Database Backups',
+      description: 'Snapshot backup database harian otomatis dengan retensi 7 hari.',
+      isActive: false,
+    },
+    select: { id: true },
+  });
+
+  return created.id;
+}
+
+/**
+ * Fetches backup metadata WITHOUT transferring the large compressedGzipBase64 field over the network.
+ */
+async function listBackupMetadataRaw(pageId: string): Promise<BackupRecordMeta[]> {
+  const rows = await prisma.$queryRaw<
+    Array<{
+      id: string;
+      name: string;
+      createdAt: Date;
+      meta: Record<string, any> | null;
+    }>
+  >`
+    SELECT
+      id,
+      name,
+      "createdAt",
+      ("contentData"::jsonb - 'compressedGzipBase64') AS meta
+    FROM "page_sections"
+    WHERE "pageId" = ${pageId}
+    ORDER BY "createdAt" DESC
+  `;
+
+  return rows.map((row) => {
+    const content = row.meta || {};
+    const createdDate = row.createdAt instanceof Date ? row.createdAt : new Date(row.createdAt);
+    const createdAt = content.createdAt || createdDate.toISOString();
+    const expiresAt =
+      content.expiresAt ||
+      new Date(createdDate.getTime() + RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
+    return {
+      id: row.id,
+      name: row.name,
+      backupDate: content.backupDate || getJakartaDateKey(createdDate),
+      createdAt,
+      trigger: content.trigger === 'auto' ? 'auto' : 'manual',
+      stats: content.stats || {
+        users: 0,
+        fragrances: 0,
+        orders: 0,
+        certifications: 0,
+        pages: 0,
+      },
+      sizeBytes: Number(content.sizeBytes) || 0,
+      expiresAt,
+    };
+  });
 }
 
 export async function pruneExpiredBackups(retentionDays = RETENTION_DAYS): Promise<number> {
@@ -84,7 +125,7 @@ export async function pruneExpiredBackups(retentionDays = RETENTION_DAYS): Promi
 export async function createDatabaseBackup(
   trigger: 'auto' | 'manual' = 'manual'
 ): Promise<BackupRecordMeta> {
-  const page = await getOrCreateBackupContainerPage();
+  const pageId = await getOrCreateBackupContainerPageId();
   const now = new Date();
   const backupDate = getJakartaDateKey(now);
 
@@ -146,7 +187,7 @@ export async function createDatabaseBackup(
 
   const created = await prisma.pageSection.create({
     data: {
-      pageId: page.id,
+      pageId,
       name: `Backup ${backupDate} (${trigger === 'auto' ? 'Otomatis' : 'Manual'})`,
       template: SectionTemplate.RICH_TEXT_MEDIA,
       order: Math.floor(now.getTime() / 1000),
@@ -180,60 +221,31 @@ export async function createDatabaseBackup(
 export async function ensureDailyBackupAndPrune(): Promise<{
   createdToday: boolean;
   prunedCount: number;
+  todayKey: string;
 }> {
   const prunedCount = await pruneExpiredBackups(RETENTION_DAYS);
-  const page = await getOrCreateBackupContainerPage();
+  const pageId = await getOrCreateBackupContainerPageId();
   const todayKey = getJakartaDateKey();
 
-  const hasTodayBackup = page.sections.some((sec) => {
-    const content = (sec.contentData as any) || {};
-    return content.backupDate === todayKey || getJakartaDateKey(sec.createdAt) === todayKey;
-  });
+  const metaList = await listBackupMetadataRaw(pageId);
+  const hasTodayBackup = metaList.some((b) => b.backupDate === todayKey);
 
   if (!hasTodayBackup) {
     await createDatabaseBackup('auto');
-    return { createdToday: true, prunedCount };
+    return { createdToday: true, prunedCount, todayKey };
   }
 
-  return { createdToday: false, prunedCount };
+  return { createdToday: false, prunedCount, todayKey };
 }
 
 export async function listBackups(): Promise<BackupRecordMeta[]> {
   const page = await prisma.page.findUnique({
     where: { slug: BACKUP_PAGE_SLUG },
-    include: {
-      sections: {
-        orderBy: { createdAt: 'desc' },
-      },
-    },
+    select: { id: true },
   });
 
   if (!page) return [];
-
-  return page.sections.map((sec) => {
-    const content = (sec.contentData as any) || {};
-    const createdAt = content.createdAt || sec.createdAt.toISOString();
-    const expiresAt =
-      content.expiresAt ||
-      new Date(sec.createdAt.getTime() + RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
-
-    return {
-      id: sec.id,
-      name: sec.name,
-      backupDate: content.backupDate || getJakartaDateKey(sec.createdAt),
-      createdAt,
-      trigger: content.trigger === 'auto' ? 'auto' : 'manual',
-      stats: content.stats || {
-        users: 0,
-        fragrances: 0,
-        orders: 0,
-        certifications: 0,
-        pages: 0,
-      },
-      sizeBytes: Number(content.sizeBytes) || 0,
-      expiresAt,
-    };
-  });
+  return listBackupMetadataRaw(page.id);
 }
 
 export async function getBackupJsonById(id: string): Promise<{
