@@ -5,6 +5,7 @@ import ArrowLink from '../components/ui/ArrowLink.astro';
 import Media from '../components/ui/Media.astro';
 import Section from '../components/ui/Section.astro';
 import Button from '../components/ui/Button.astro';
+import { isScentFinderEnabled } from '../lib/scentFinder';
 import { prisma } from '../../server/src/db';
 
 export const prerender = false;
@@ -13,12 +14,23 @@ let dbElements: Record<string, string> = {};
 let dbImages: Record<string, string> = {};
 let dbPillars: Array<{ year: string; copy: string; id: string }> | null = null;
 let hiddenSections: string[] = [];
+let scentFinderEnabled = true;
 
 try {
-  const page = await prisma.page.findUnique({
-    where: { slug: 'about' },
-    include: { sections: true },
-  });
+  const [page, settingsPage] = await Promise.all([
+    prisma.page.findUnique({
+      where: { slug: 'about' },
+      include: { sections: true },
+    }),
+    prisma.page.findUnique({
+      where: { slug: 'site-settings' },
+      include: { sections: true },
+    }),
+  ]);
+
+  if (settingsPage?.sections?.[0]?.contentData) {
+    scentFinderEnabled = isScentFinderEnabled(settingsPage.sections[0].contentData as any);
+  }
 
   if (page) {
     for (const sec of page.sections) {
@@ -221,7 +233,7 @@ const aboutSchemas = [
 
         <div class="pt-1 flex flex-wrap items-center gap-5">
           <ArrowLink href="/collection/">Lihat Koleksi 30 ml</ArrowLink>
-          <ArrowLink href="/find/">Ikuti Tes Aroma</ArrowLink>
+          {scentFinderEnabled && <ArrowLink href="/find/">Ikuti Tes Aroma</ArrowLink>}
         </div>
       </div>
     </div>

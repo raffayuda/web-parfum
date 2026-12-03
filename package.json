@@ -11,7 +11,7 @@
     "db:push": "bunx prisma db push",
     "db:seed": "bun prisma/seed.ts",
     "db:studio": "bunx prisma studio",
-    "build": "astro build && node scripts/sync-vercel-crons.mjs",
+    "build": "astro build",
     "preview": "astro preview",
     "check": "astro check"
   },

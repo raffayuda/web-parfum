@@ -11,6 +11,7 @@ import {
   isMembershipFeatureEnabled,
   resolveAdminContacts,
 } from '../lib/storeSettings';
+import { isScentFinderEnabled } from '../lib/scentFinder';
 
 const year = new Date().getFullYear();
 
@@ -28,6 +29,7 @@ try {
 } catch (e) {}
 
 const membershipEnabled = isMembershipFeatureEnabled(settings);
+const scentFinderEnabled = isScentFinderEnabled(settings);
 const adminContacts = resolveAdminContacts(settings);
 const primaryAdmin = getPrimaryAdminContact(settings);
 
@@ -78,7 +80,7 @@ const getTxt = (key: string, fallback: string) =>
             {
               [
                 ['/collection', 'Collection'],
-                ['/find', 'Find your scent'],
+                ...(scentFinderEnabled ? [['/find', 'Find your scent']] : []),
                 ['/about', 'About Us'],
                 ['/gallery', 'Gallery'],
                 ['/account/orders', 'My Orders'],

@@ -7,6 +7,7 @@ import FragranceCard from '../../components/FragranceCard.astro';
 import DiscoverySet from '../../components/DiscoverySet.astro';
 import { families, fragrances, type Fragrance } from '../../data/fragrances';
 import { resolvePublicImageUrl } from '../../data/images';
+import { isScentFinderEnabled } from '../../lib/scentFinder';
 import { prisma } from '../../../server/src/db';
 
 export const prerender = false;
@@ -14,13 +15,24 @@ export const prerender = false;
 let dbPerfumes: any[] = [];
 let dbElements: Record<string, string> = {};
 let dbImages: Record<string, string> = {};
+let scentFinderEnabled = true;
 
 try {
-  dbPerfumes = await prisma.fragrance.findMany({ orderBy: { edition: 'asc' } });
-  const page = await prisma.page.findFirst({
-    where: { slug: 'collection' },
-    include: { sections: true },
-  });
+  const [perfumesRows, page, settingsPage] = await Promise.all([
+    prisma.fragrance.findMany({ orderBy: { edition: 'asc' } }),
+    prisma.page.findFirst({
+      where: { slug: 'collection' },
+      include: { sections: true },
+    }),
+    prisma.page.findUnique({
+      where: { slug: 'site-settings' },
+      include: { sections: true },
+    }),
+  ]);
+  dbPerfumes = perfumesRows;
+  if (settingsPage?.sections?.[0]?.contentData) {
+    scentFinderEnabled = isScentFinderEnabled(settingsPage.sections[0].contentData as any);
+  }
   if (page) {
     for (const sec of page.sections) {
       const c = (sec.contentData as any) || {};
@@ -151,7 +163,9 @@ const collectionSchemas = [
             >
               {fragrances.length} parfum
             </p>
-            <ArrowLink href="/find/" class="shrink-0 self-start md:self-auto">Find your scent</ArrowLink>
+            {scentFinderEnabled && (
+              <ArrowLink href="/find/" class="shrink-0 self-start md:self-auto">Find your scent</ArrowLink>
+            )}
           </div>
         </div>
       </div>

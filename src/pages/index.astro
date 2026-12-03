@@ -16,6 +16,7 @@ import { featured, priceLabel } from '../data/fragrances';
 import { getGalleryItems } from '../../server/src/utils/gallery';
 import { site } from '../data/site';
 import { images, alts, resolvePublicImageUrl } from '../data/images';
+import { isScentFinderEnabled } from '../lib/scentFinder';
 import { prisma } from '../../server/src/db';
 
 let dbSections: any[] = [];
@@ -24,6 +25,7 @@ let dbImages: Record<string, string> = {};
 let pageId: string | undefined = undefined;
 let dbPerfumes: any[] = [];
 let hiddenSections: string[] = [];
+let scentFinderEnabled = true;
 
 const allGalleryItems = await getGalleryItems();
 const featuredGallery = allGalleryItems.filter((item) => item.featured);
@@ -52,6 +54,14 @@ try {
   }
 
   dbPerfumes = await prisma.fragrance.findMany({ orderBy: { edition: 'asc' } });
+
+  const settingsPage = await prisma.page.findUnique({
+    where: { slug: 'site-settings' },
+    include: { sections: true },
+  });
+  if (settingsPage?.sections?.[0]?.contentData) {
+    scentFinderEnabled = isScentFinderEnabled(settingsPage.sections[0].contentData as any);
+  }
 } catch (e) {
   // Graceful fallback to static if db is temporarily offline
 }
@@ -74,7 +84,10 @@ const showHero = !hiddenSections.includes('HERO_EDITORIAL') && (heroSec ? heroSe
 const showCarousel = !hiddenSections.includes('EDITORIAL_CAROUSEL') && (carouselSec ? carouselSec.isActive : true);
 const showShowcase = !hiddenSections.includes('FRAGRANCE_GRID') && (showcaseSec ? showcaseSec.isActive : dbSections.length === 0);
 const showMaterials = !hiddenSections.includes('MATERIAL_STORY') && (materialSec ? materialSec.isActive : dbSections.length === 0);
-const showQuiz = !hiddenSections.includes('RICH_TEXT_MEDIA') && (quizSec ? quizSec.isActive : dbSections.length === 0);
+const showQuiz =
+  scentFinderEnabled &&
+  !hiddenSections.includes('RICH_TEXT_MEDIA') &&
+  (quizSec ? quizSec.isActive : dbSections.length === 0);
 const showQuote = !hiddenSections.includes('HERO_SPLIT') && (quoteSec ? quoteSec.isActive : dbSections.length === 0);
 const showProcess = !hiddenSections.includes('PROCESS_STEPS') && (processSec ? processSec.isActive : dbSections.length === 0);
 const showHalal = !hiddenSections.includes('HALAL_BPOM_BADGE') && (halalSec ? halalSec.isActive : dbSections.length === 0);
@@ -308,6 +321,7 @@ const itemListSchema = {
       ctaLink={heroCtaLink}
       secondaryText={heroSecondaryText}
       secondaryLink={heroSecondaryLink}
+      showSecondaryCta={scentFinderEnabled || !heroSecondaryLink.includes('/find')}
       heroBackdropUrl={getImg('hero-bottle', '/images/hero/hero-emerald.webp')}
       perfumes={heroPerfumes}
     />

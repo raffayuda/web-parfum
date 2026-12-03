@@ -11,6 +11,7 @@ import { MembersTab } from './components/MembersTab';
 import { CertificatesTab } from './components/CertificatesTab';
 import { SettingsTab } from './components/SettingsTab';
 import { FaqTab } from './components/FaqTab';
+import { ScentFinderTab } from './components/ScentFinderTab';
 import { GalleryTab } from './components/GalleryTab';
 import { AdminProfileTab } from './components/AdminProfileTab';
 import { BackupsTab } from './components/BackupsTab';
@@ -38,6 +39,7 @@ import {
   Lock,
   Sliders,
   HelpCircle,
+  Compass,
   Camera,
   UserCog,
   Database,
@@ -225,6 +227,7 @@ const AdminDashboardInner: React.FC = () => {
         { id: 'catalog', label: 'Katalog Parfum & Stok', icon: Sparkles },
         { id: 'gallery', label: 'Galeri & Dokumentasi', icon: Camera },
         { id: 'faq', label: 'Kelola FAQ (Tanya Jawab)', icon: HelpCircle },
+        { id: 'scent-finder', label: 'Kuis Aroma (Scent Finder)', icon: Compass },
         { id: 'settings', label: 'Pengaturan Toko & Kontak', icon: Sliders },
       ],
     },
@@ -562,6 +565,7 @@ const AdminDashboardInner: React.FC = () => {
               {activeTab === 'catalog' && <CatalogTab />}
               {activeTab === 'gallery' && <GalleryTab />}
               {activeTab === 'faq' && <FaqTab />}
+              {activeTab === 'scent-finder' && <ScentFinderTab />}
               {activeTab === 'settings' && <SettingsTab />}
               {activeTab === 'orders' && <OrdersTab />}
               {activeTab === 'customers' && <CustomersTab />}

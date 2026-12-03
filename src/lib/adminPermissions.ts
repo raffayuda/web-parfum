@@ -3,6 +3,7 @@ export type AdminMenuPermission =
   | 'catalog'
   | 'gallery'
   | 'faq'
+  | 'scent-finder'
   | 'settings'
   | 'orders'
   | 'customers'
@@ -43,6 +44,12 @@ export const ADMIN_MENU_PERMISSIONS: AdminPermissionOption[] = [
     label: 'Kelola FAQ (Tanya Jawab)',
     group: 'Produk & Toko',
     description: 'Ubah daftar pertanyaan & jawaban di halaman web.',
+  },
+  {
+    id: 'scent-finder',
+    label: 'Kuis Aroma (Scent Finder)',
+    group: 'Produk & Toko',
+    description: 'Atur pertanyaan, foto, opsi jawaban & bobot kecocokan parfum.',
   },
   {
     id: 'settings',

@@ -21,6 +21,7 @@ interface HeroInteractiveProps {
   ctaLink: string;
   secondaryText: string;
   secondaryLink: string;
+  showSecondaryCta?: boolean;
   heroBackdropUrl?: string;
   perfumes: HeroPerfumeOption[];
 }
@@ -41,6 +42,7 @@ export const HeroInteractive: React.FC<HeroInteractiveProps> = ({
   ctaLink,
   secondaryText,
   secondaryLink,
+  showSecondaryCta = true,
   heroBackdropUrl,
   perfumes,
 }) => {
@@ -197,12 +199,14 @@ export const HeroInteractive: React.FC<HeroInteractiveProps> = ({
               <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
             </a>
 
-            <a
-              href={secondaryLink}
-              className="group inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full border border-ink/25 bg-bg/65 px-7 py-3.5 text-[0.7rem] font-medium uppercase tracking-[0.14em] text-ink backdrop-blur-md transition-all duration-300 ease-luxe hover:border-ink hover:bg-bg active:scale-[0.98] whitespace-nowrap"
-            >
-              <span data-editable-id="hero-secondary">{secondaryText}</span>
-            </a>
+            {showSecondaryCta && secondaryText && (
+              <a
+                href={secondaryLink}
+                className="group inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full border border-ink/25 bg-bg/65 px-7 py-3.5 text-[0.7rem] font-medium uppercase tracking-[0.14em] text-ink backdrop-blur-md transition-all duration-300 ease-luxe hover:border-ink hover:bg-bg active:scale-[0.98] whitespace-nowrap"
+              >
+                <span data-editable-id="hero-secondary">{secondaryText}</span>
+              </a>
+            )}
           </div>
         </div>
       </div>

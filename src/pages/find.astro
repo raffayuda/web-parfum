@@ -1,133 +1,92 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHeader from '../components/ui/PageHeader.astro';
-import Media from '../components/ui/Media.astro';
-import Button from '../components/ui/Button.astro';
 import ArrowLink from '../components/ui/ArrowLink.astro';
 import Section from '../components/ui/Section.astro';
 import DiscoverySet from '../components/DiscoverySet.astro';
-import { fragrances, priceLabel } from '../data/fragrances';
-import { images, alts } from '../data/images';
+import { ScentFinderQuiz } from '../components/find/ScentFinderQuiz';
+import { fragrances } from '../data/fragrances';
+import { resolvePublicImageUrl } from '../data/images';
+import {
+  resolveScentFinderConfig,
+  type ScentFinderConfig,
+  type ScentPerfumeSummary,
+} from '../lib/scentFinder';
 import { prisma } from '../../server/src/db';
 
 export const prerender = false;
 
 let dbElements: Record<string, string> = {};
-let dbImages: Record<string, string> = {};
+let dbPerfumes: any[] = [];
+let scentFinderConfig: ScentFinderConfig = resolveScentFinderConfig(null);
 
 try {
-  const page = await prisma.page.findFirst({
-    where: { slug: 'find' },
-    include: { sections: true },
-  });
-  if (page) {
-    for (const sec of page.sections) {
+  const [findPage, settingsPage, catalogRows] = await Promise.all([
+    prisma.page.findFirst({
+      where: { slug: 'find' },
+      include: { sections: true },
+    }),
+    prisma.page.findUnique({
+      where: { slug: 'site-settings' },
+      include: { sections: true },
+    }),
+    prisma.fragrance.findMany({
+      orderBy: { edition: 'asc' },
+    }),
+  ]);
+
+  if (findPage) {
+    for (const sec of findPage.sections) {
       const c = (sec.contentData as any) || {};
       if (c.elements) dbElements = { ...dbElements, ...c.elements };
-      if (c.images) dbImages = { ...dbImages, ...c.images };
     }
   }
-} catch (e) {}
+
+  const settingsContent = (settingsPage?.sections?.[0]?.contentData as any) || null;
+  scentFinderConfig = resolveScentFinderConfig(settingsContent);
+
+  if (Array.isArray(catalogRows) && catalogRows.length > 0) {
+    dbPerfumes = catalogRows;
+  }
+} catch {}
 
 const getTxt = (id: string, fallback: string) => dbElements[id] || fallback;
-const getImg = (id: string, fallback: string) => dbImages[id] || fallback;
 
-const questions = [
-  {
-    id: 'q1',
-    title: getTxt('find-q1-title', 'Suasana apa yang Anda cari?'),
-    image: getImg('quiz-img-0', '/images/products/trio-editorial.webp'),
-    alt: 'Koleksi tiga box OMOO Eau de Parfum 30 ml',
-    options: [
-      {
-        id: 'q1-opt1',
-        label: getTxt('find-q1-opt1-label', 'Hangat dan memeluk'),
-        hint: getTxt('find-q1-opt1-hint', 'Seperti cahaya senja keemasan di gurun atau kain beludru.'),
-        scores: { 'golden-de-brume': 3, rare: 2, 'youth-lumina': 1 },
-      },
-      {
-        id: 'q1-opt2',
-        label: getTxt('find-q1-opt2-label', 'Segar, hijau, dan tenang'),
-        hint: getTxt('find-q1-opt2-hint', 'Seperti pagi tenang dengan secangkir teh hijau hangat.'),
-        scores: { emerald: 3, 'youth-lumina': 1, 'golden-de-brume': 1 },
-      },
-      {
-        id: 'q1-opt3',
-        label: getTxt('find-q1-opt3-label', 'Cerah, ekspresif, dan berani'),
-        hint: getTxt('find-q1-opt3-hint', 'Bunga berkilau atau citrus berpadu madu yang memikat.'),
-        scores: { rare: 3, 'youth-lumina': 2, 'golden-de-brume': 1 },
-      },
-    ],
-  },
-  {
-    id: 'q2',
-    title: getTxt('find-q2-title', 'Material apa yang paling Anda sukai?'),
-    image: getImg('quiz-img-1', '/images/products/emerald-lifestyle.webp'),
-    alt: 'OMOO Emerald 30 ml bersama teh hijau hangat',
-    options: [
-      {
-        id: 'q2-opt1',
-        label: getTxt('find-q2-opt1-label', 'Teh hijau dan embun pagi'),
-        hint: getTxt('find-q2-opt1-hint', 'Green tea, bergamot, white cedar.'),
-        scores: { emerald: 3, 'youth-lumina': 1 },
-      },
-      {
-        id: 'q2-opt2',
-        label: getTxt('find-q2-opt2-label', 'Amber emas dan kayu cendana'),
-        hint: getTxt('find-q2-opt2-hint', 'Saffron, golden amber, sandalwood.'),
-        scores: { 'golden-de-brume': 3, rare: 2 },
-      },
-      {
-        id: 'q2-opt3',
-        label: getTxt('find-q2-opt3-label', 'Jeruk pahit dan madu liar'),
-        hint: getTxt('find-q2-opt3-hint', 'Bitter orange, neroli, smoked oud.'),
-        scores: { rare: 3, 'golden-de-brume': 1, emerald: 1 },
-      },
-      {
-        id: 'q2-opt4',
-        label: getTxt('find-q2-opt4-label', 'Kelopak peony dan buah segar'),
-        hint: getTxt('find-q2-opt4-hint', 'Pink peony, white peach, soft musk.'),
-        scores: { 'youth-lumina': 3, emerald: 1 },
-      },
-    ],
-  },
-  {
-    id: 'q3',
-    title: getTxt('find-q3-title', 'Seberapa kuat jejak yang Anda inginkan?'),
-    image: getImg('quiz-img-2', '/images/products/rare-mood.webp'),
-    alt: 'OMOO Rare 30 ml bersama jeruk segar dan madu',
-    options: [
-      {
-        id: 'q3-opt1',
-        label: getTxt('find-q3-opt1-label', 'Dekat dan menenangkan'),
-        hint: getTxt('find-q3-opt1-hint', 'Bersih, jernih, cocok untuk aktivitas harian.'),
-        scores: { emerald: 3, 'youth-lumina': 2, 'golden-de-brume': 1 },
-      },
-      {
-        id: 'q3-opt2',
-        label: getTxt('find-q3-opt2-label', 'Memikat lembut saat mendekat'),
-        hint: getTxt('find-q3-opt2-hint', 'Manis-floral yang berkilau elegan.'),
-        scores: { 'youth-lumina': 3, 'golden-de-brume': 2, emerald: 1 },
-      },
-      {
-        id: 'q3-opt3',
-        label: getTxt('find-q3-opt3-label', 'Memenuhi ruangan dan tahan lama'),
-        hint: getTxt('find-q3-opt3-hint', 'Jejak yang berani, hangat, dan berkarakter.'),
-        scores: { rare: 3, 'golden-de-brume': 2, 'youth-lumina': 1 },
-      },
-    ],
-  },
-];
+const enrichedPerfumes: ScentPerfumeSummary[] = (dbPerfumes.length > 0 ? dbPerfumes : fragrances).map((item: any) => {
+  const fallback = fragrances.find((f) => f.slug === item.slug);
+  return {
+    id: item.id,
+    slug: item.slug,
+    edition: item.edition || '',
+    name: item.name,
+    family: item.family || '',
+    tagline: item.tagline || '',
+    description: item.description || '',
+    price: Number(item.price) || 0,
+    volume: item.volume || '30 ml',
+    isAvailable: item.isAvailable !== undefined ? Boolean(item.isAvailable) : true,
+    bottle: resolvePublicImageUrl(item.bottleImage || item.bottle || fallback?.bottle),
+    bottleAlt: item.bottleAlt || `${item.name} Bottle`,
+    notes: (item.notes as any) || fallback?.notes || { top: [], heart: [], base: [] },
+  };
+});
+
+const questionCount = scentFinderConfig.questions.length;
+const defaultDeck = `Jawab ${questionCount} pertanyaan singkat tentang suasana, material, dan karakter parfum yang Anda inginkan. Kami akan menunjukkan komposisi yang paling dekat.`;
 ---
 
 <BaseLayout
   title="Temukan Aromamu (Scent Finder)"
-  description="Jawab tiga pertanyaan singkat untuk menemukan varian Eau de Parfum OMOO 30 ml yang paling cocok dengan karakter Anda."
+  description="Jawab beberapa pertanyaan singkat untuk menemukan varian Eau de Parfum OMOO 30 ml yang paling cocok dengan karakter Anda."
   keywords="tes parfum OMOO, cari aroma parfum cocok, scent finder OMOO"
   ogImage="/images/products/trio-editorial.webp"
+  noindex={!scentFinderConfig.enabled}
 >
   <PageHeader
-    deck={getTxt('find-deck', 'Tiga pertanyaan singkat tentang suasana, material, dan seberapa kuat parfum yang Anda inginkan. Kami akan menunjukkan satu komposisi yang paling dekat.')}
+    deck={scentFinderConfig.enabled
+      ? getTxt('find-deck', defaultDeck)
+      : 'Fitur kuis rekomendasi aroma sedang kami nonaktifkan sementara. Anda tetap bisa menjelajahi seluruh koleksi kami secara langsung.'}
+    deckEditableId="find-deck"
   >
     <Fragment slot="title">
       <span data-editable-id="find-title">{getTxt('find-title', 'Find your scent.')}</span>
@@ -135,280 +94,46 @@ const questions = [
   </PageHeader>
 
   <Section spacing="tight">
-    <div class="grid overflow-hidden rounded-2xl border border-line/70 lg:grid-cols-[5fr_7fr]">
-      <div class="relative aspect-[4/3] min-h-0 lg:aspect-auto lg:min-h-[400px] lg:h-full" aria-hidden="true">
-        {
-          questions.map((question, index) => (
-            <div
-              class:list={[
-                'absolute inset-0 transition-opacity duration-700 ease-luxe',
-                index === 0 ? 'opacity-100' : 'opacity-0',
-              ]}
-              data-quiz-image={index}
-              data-editable-img={`quiz-img-${index}`}
-            >
-              <Media src={question.image} alt="" fill class="h-full" sizes="40vw" />
-            </div>
-          ))
-        }
-      </div>
+    {scentFinderConfig.enabled ? (
+      <>
+        <ScentFinderQuiz client:load config={scentFinderConfig} perfumes={enrichedPerfumes} />
 
-      <div class="bg-bg-tint p-6 md:p-10 lg:p-[clamp(2rem,4vw,4rem)]">
-        <div data-quiz>
-          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
-            <p
-              class="text-[0.65rem] font-medium uppercase tracking-[0.13em] text-muted"
-              data-quiz-progress
-              aria-live="polite"
-            >
-              Pertanyaan 1 dari 3
-            </p>
-            <div class="flex items-center gap-5">
-              <button
-                type="button"
-                data-back
-                hidden
-                class="text-[0.65rem] font-medium uppercase tracking-[0.1em] text-muted transition-colors hover:text-ink"
-              >
-                Kembali
-              </button>
-              <button
-                type="button"
-                data-restart
-                hidden
-                class="text-[0.65rem] font-medium uppercase tracking-[0.1em] text-muted transition-colors hover:text-ink"
-              >
-                Mulai lagi
-              </button>
-            </div>
-          </div>
+        <noscript>
+          <p class="mt-6 border-t border-line pt-5 text-[0.85rem] leading-relaxed text-muted">
+            Finder membutuhkan JavaScript. Anda tetap bisa menjelajahi{' '}
+            <a class="underline underline-offset-4" href="/collection/">seluruh koleksi</a>.
+          </p>
+        </noscript>
 
-          <div data-steps class="mt-8">
-            {
-              questions.map((question, index) => (
-                <section
-                  data-step
-                  data-index={index}
-                  hidden={index > 0}
-                  aria-labelledby={`question-${index}`}
-                >
-                  <h2
-                    id={`question-${index}`}
-                    tabindex="-1"
-                    class="max-w-[18ch] font-display text-[clamp(2rem,3.8vw,3.4rem)] font-light leading-[1] tracking-[-0.018em] outline-none"
-                    data-editable-id={`find-q${index + 1}-title`}
-                  >
-                    {question.title}
-                  </h2>
-
-                  <div class="mt-8 grid" role="group" aria-labelledby={`question-${index}`}>
-                    {question.options.map((option) => (
-                      <button
-                        type="button"
-                        data-option
-                        data-scores={JSON.stringify(option.scores)}
-                        class="group flex items-center justify-between gap-6 border-t border-line py-5 text-left transition-colors duration-300 ease-luxe hover:text-accent"
-                      >
-                        <span class="flex flex-col gap-1.5 text-left">
-                          <span
-                            class="font-display text-[clamp(1.3rem,1.9vw,1.6rem)] font-light leading-tight"
-                            data-editable-id={`find-${option.id}-label`}
-                          >
-                            {option.label}
-                          </span>
-                          <span
-                            class="text-[0.7rem] leading-relaxed tracking-[0.01em] text-muted"
-                            data-editable-id={`find-${option.id}-hint`}
-                          >
-                            {option.hint}
-                          </span>
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          class="flex-none text-[0.9rem] text-muted transition-all duration-300 ease-luxe group-hover:translate-x-1 group-hover:text-accent"
-                        >
-                          &#8594;
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              ))
-            }
-          </div>
-
-          <div data-results hidden class="mt-8">
-            <p class="text-[0.65rem] font-medium uppercase tracking-[0.13em] text-muted">Untuk Anda</p>
-
-            {
-              fragrances.map((fragrance) => (
-                <article data-result={fragrance.slug} hidden class="mt-5">
-                  <div class="grid grid-cols-[6.5rem_1fr] gap-4 sm:grid-cols-[150px_1fr] sm:gap-7">
-                    <Media
-                      src={fragrance.bottle}
-                      alt={fragrance.bottleAlt}
-                      aspect="4 / 5"
-                      widths={[200, 300, 420]}
-                      sizes="(max-width: 640px) 104px, 150px"
-                    />
-
-                    <div>
-                      <p class="text-[0.62rem] font-medium uppercase tracking-[0.13em] text-muted">
-                        {fragrance.edition} / {fragrance.family}
-                      </p>
-                      <h2
-                        tabindex="-1"
-                        class="mt-1.5 font-display text-[1.6rem] font-light leading-[0.95] tracking-[-0.02em] outline-none sm:text-[clamp(2rem,3.4vw,3.2rem)]"
-                      >
-                        {fragrance.name}
-                      </h2>
-                      <p class="mt-2 font-display text-[1rem] font-light italic leading-snug sm:mt-3 sm:text-[1.25rem]">
-                        {fragrance.tagline}
-                      </p>
-                      <p class="mt-4 hidden max-w-[44ch] text-[0.9rem] leading-[1.65] text-muted sm:block">
-                        {fragrance.description}
-                      </p>
-                      <p class="mt-4 hidden text-[0.7rem] uppercase leading-[1.7] tracking-[0.06em] text-muted sm:block">
-                        {[...fragrance.notes.top, ...fragrance.notes.heart, ...fragrance.notes.base].join(' / ')}
-                      </p>
-                      <div class="mt-4 flex flex-wrap items-center gap-4 sm:mt-5">
-                        <Button
-                          href={`/collection/${fragrance.slug}/`}
-                          size="small"
-                          ariaLabel={`Lihat parfum ${fragrance.name}`}
-                        >
-                          Lihat parfum
-                        </Button>
-                        <span class="text-[0.8rem] text-muted">{priceLabel(fragrance.price)}</span>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))
-            }
-
-            <p class="mt-8 border-t border-line pt-5 text-[0.8rem] leading-relaxed text-muted">
-              Belum tepat? Seluruh koleksi ada di
-              <a class="underline underline-offset-4 transition-colors hover:text-ink" href="/collection/">
-                halaman koleksi
-              </a>.
-            </p>
-          </div>
-
-          <noscript>
-            <p class="mt-6 border-t border-line pt-5 text-[0.85rem] leading-relaxed text-muted">
-              Finder membutuhkan JavaScript. Anda tetap bisa menjelajahi
-              <a class="underline underline-offset-4" href="/collection/">seluruh koleksi</a>.
-            </p>
-          </noscript>
+        <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-[0.7rem] uppercase tracking-[0.08em] text-muted">
+          <span>Lebih suka membaca?</span>
+          <ArrowLink href="/collection/">Lihat semua parfum</ArrowLink>
+        </div>
+      </>
+    ) : (
+      <div class="rounded-2xl border border-line/70 bg-bg-tint p-8 sm:p-12 text-center space-y-5">
+        <p class="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-accent">
+          Sedang Dinonaktifkan Sementara
+        </p>
+        <h2 class="font-display text-3xl sm:text-4xl font-light text-ink">
+          Fitur Find Your Scent sedang tidak tersedia.
+        </h2>
+        <p class="mx-auto max-w-[46ch] text-sm leading-relaxed text-muted">
+          Anda dapat langsung melihat rincian karakter, notes, dan memesan keempat varian 30 ml OMOO melalui halaman koleksi atau konsultasi via WhatsApp studio.
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-4 pt-2">
+          <a
+            href="/collection/"
+            class="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-bg transition-colors hover:bg-accent"
+          >
+            <span>Jelajahi Koleksi 30 ml</span>
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+          <ArrowLink href="/contact/">Hubungi Studio</ArrowLink>
         </div>
       </div>
-    </div>
-
-    <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-[0.7rem] uppercase tracking-[0.08em] text-muted">
-      <span>Lebih suka membaca?</span>
-      <ArrowLink href="/collection/">Lihat semua parfum</ArrowLink>
-    </div>
+    )}
   </Section>
 
   <DiscoverySet />
 </BaseLayout>
-
-<script>
-  const quiz = document.querySelector<HTMLElement>('[data-quiz]');
-  const steps = Array.from(document.querySelectorAll<HTMLElement>('[data-step]'));
-  const images = Array.from(document.querySelectorAll<HTMLElement>('[data-quiz-image]'));
-  const results = document.querySelector<HTMLElement>('[data-results]');
-  const resultCards = Array.from(document.querySelectorAll<HTMLElement>('[data-result]'));
-  const stepsWrap = document.querySelector<HTMLElement>('[data-steps]');
-  const progress = document.querySelector<HTMLElement>('[data-quiz-progress]');
-  const back = document.querySelector<HTMLButtonElement>('[data-back]');
-  const restart = document.querySelector<HTMLButtonElement>('[data-restart]');
-  const priority = ['emerald', 'golden-de-brume', 'rare', 'youth-lumina'];
-
-  let index = 0;
-  const answers: Record<string, number>[] = [];
-
-  const showStep = (next: number, focus = false) => {
-    index = next;
-    steps.forEach((step, stepIndex) => {
-      step.hidden = stepIndex !== next;
-    });
-    images.forEach((image, imageIndex) => {
-      const active = imageIndex === next;
-      image.classList.toggle('opacity-100', active);
-      image.classList.toggle('opacity-0', !active);
-    });
-    if (progress) progress.textContent = `Pertanyaan ${next + 1} dari 3`;
-    if (back) back.hidden = next === 0;
-    if (restart) restart.hidden = next === 0;
-    if (focus) {
-      const heading = steps[next]?.querySelector<HTMLElement>('h2');
-      heading?.focus({ preventScroll: true });
-    }
-  };
-
-  const finish = () => {
-    const totals: Record<string, number> = {};
-    answers.forEach((answer) => {
-      Object.entries(answer).forEach(([slug, points]) => {
-        totals[slug] = (totals[slug] ?? 0) + points;
-      });
-    });
-
-    const highest = Math.max(...Object.values(totals));
-    let candidates = priority.filter((slug) => (totals[slug] ?? 0) === highest);
-
-    [...answers].reverse().forEach((answer) => {
-      if (candidates.length === 1) return;
-      const best = Math.max(...candidates.map((slug) => answer[slug] ?? 0));
-      candidates = candidates.filter((slug) => (answer[slug] ?? 0) === best);
-    });
-
-    const winner = candidates[0];
-    if (stepsWrap) stepsWrap.hidden = true;
-    if (results) results.hidden = false;
-    resultCards.forEach((card) => {
-      card.hidden = card.dataset.result !== winner;
-    });
-    if (progress) progress.textContent = 'Hasil Anda';
-    if (back) back.hidden = true;
-    if (restart) restart.hidden = false;
-
-    const heading = resultCards
-      .find((card) => card.dataset.result === winner)
-      ?.querySelector<HTMLElement>('h2');
-    heading?.focus({ preventScroll: true });
-  };
-
-  const reset = () => {
-    answers.length = 0;
-    if (stepsWrap) stepsWrap.hidden = false;
-    if (results) results.hidden = true;
-    resultCards.forEach((card) => {
-      card.hidden = true;
-    });
-    showStep(0, true);
-  };
-
-  quiz?.querySelectorAll<HTMLButtonElement>('[data-option]').forEach((option) => {
-    option.addEventListener('click', () => {
-      try {
-        answers[index] = JSON.parse(option.dataset.scores ?? '{}');
-      } catch {
-        answers[index] = {};
-      }
-      if (index < steps.length - 1) {
-        showStep(index + 1, true);
-      } else {
-        finish();
-      }
-    });
-  });
-
-  back?.addEventListener('click', () => {
-    if (index > 0) showStep(index - 1, true);
-  });
-
-  restart?.addEventListener('click', reset);
-</script>

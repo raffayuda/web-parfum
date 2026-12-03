@@ -10,6 +10,7 @@ import { bySlug, fragrances, priceLabel } from '../../data/fragrances';
 import { resolvePublicImageUrl } from '../../data/images';
 import { prisma } from '../../../server/src/db';
 import { buildWhatsappHref, getPrimaryAdminContact } from '../../lib/storeSettings';
+import { isScentFinderEnabled } from '../../lib/scentFinder';
 import { ProductOrderActions } from '../../components/checkout/ProductOrderActions';
 import { ProductGalleryViewer, type ProductGalleryImageItem } from '../../components/collection/ProductGalleryViewer';
 
@@ -96,13 +97,16 @@ const productGallery = rawGallery;
 const isAvailable = fragrance.isAvailable;
 const related = fragrance.related.map((slug: string) => bySlug(slug) || (fragrances.find(f => f.slug === slug))).filter(Boolean);
 let primaryWaNumber: string | undefined;
+let scentFinderEnabled = true;
 try {
   const settingsPage = await prisma.page.findUnique({
     where: { slug: 'site-settings' },
     include: { sections: true },
   });
   if (settingsPage?.sections?.[0]?.contentData) {
-    primaryWaNumber = getPrimaryAdminContact(settingsPage.sections[0].contentData as any).number;
+    const content = settingsPage.sections[0].contentData as any;
+    primaryWaNumber = getPrimaryAdminContact(content).number;
+    scentFinderEnabled = isScentFinderEnabled(content);
   }
 } catch {}
 const productWhatsapp = buildWhatsappHref(
@@ -246,7 +250,7 @@ const productSchemas = [
             }}
             whatsappUrl={productWhatsapp}
           />
-          <ArrowLink href="/find/">Find your scent</ArrowLink>
+          {scentFinderEnabled && <ArrowLink href="/find/">Find your scent</ArrowLink>}
         </div>
 
         <p class="mt-5 max-w-[40ch] text-[0.72rem] leading-relaxed text-muted">

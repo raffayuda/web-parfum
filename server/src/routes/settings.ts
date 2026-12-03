@@ -9,6 +9,10 @@ import {
   resolveQrisConfig,
   resolveSocialChannels,
 } from '../../../src/lib/storeSettings';
+import {
+  DEFAULT_SCENT_FINDER_CONFIG,
+  resolveScentFinderConfig,
+} from '../../../src/lib/scentFinder';
 import { SectionTemplate } from '@prisma/client';
 
 export const defaultSettings = {
@@ -71,6 +75,7 @@ export const defaultSettings = {
   footerEmailNote: 'Kami membalas dalam 1-2 hari kerja.',
   footerSocialHeading: 'Kabar terbaru dan catatan aroma OMOO.',
   copyright: '© 2026 Omoo Parfums. Jakarta, Indonesia. All rights reserved.',
+  scentFinder: DEFAULT_SCENT_FINDER_CONFIG,
 };
 
 function normalizeSettingsData(raw?: Record<string, any> | null) {
@@ -80,6 +85,7 @@ function normalizeSettingsData(raw?: Record<string, any> | null) {
   const socials = resolveSocialChannels(raw || merged);
   const qris = resolveQrisConfig(merged);
   const membershipEnabled = isMembershipFeatureEnabled(merged);
+  const scentFinder = resolveScentFinderConfig(raw?.scentFinder ?? merged.scentFinder);
 
   const ig = socials.find((s: any) => s.platform.toLowerCase().includes('instagram'));
   const fb = socials.find((s: any) => s.platform.toLowerCase().includes('facebook'));
@@ -101,6 +107,7 @@ function normalizeSettingsData(raw?: Record<string, any> | null) {
     qrisImageUrl: qris.qrisImageUrl,
     qrisMerchantName: qris.qrisMerchantName,
     qrisNmid: qris.qrisNmid,
+    scentFinder,
   };
 }
 
