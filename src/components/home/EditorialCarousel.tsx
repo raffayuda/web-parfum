@@ -137,7 +137,7 @@ export const EditorialCarousel: React.FC<EditorialCarouselProps> = ({
         <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-gutter">
           {/* Left: Layered Visual Stage + Floating Box Inset */}
           <div className="relative lg:col-span-6">
-            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-t-[200px] rounded-b-2xl border border-line/70 bg-surface shadow-[0_28px_64px_-32px_color-mix(in_srgb,var(--color-ink)_28%,transparent)]">
+            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-t-[135px] sm:rounded-t-[180px] lg:rounded-t-[200px] rounded-b-2xl border border-line/70 bg-surface shadow-[0_28px_64px_-32px_color-mix(in_srgb,var(--color-ink)_28%,transparent)]">
               {slides.map((slide, idx) => {
                 const isActive = idx === safeIndex;
                 const mainUrl = resolvePublicImageUrl(slide.mainImage);
@@ -180,7 +180,7 @@ export const EditorialCarousel: React.FC<EditorialCarouselProps> = ({
 
             {/* Overlapping Floating Box Inset */}
             {activeSlide?.insetImage && (
-              <div className="absolute -bottom-4 -right-2 sm:-bottom-5 sm:-right-4 z-20 w-28 sm:w-36 lg:w-44 rounded-xl border-[5px] sm:border-[6px] border-bg bg-bg shadow-[0_24px_60px_rgba(0,0,0,0.28)] transition-transform duration-500 hover:-translate-y-1 overflow-hidden">
+              <div className="absolute bottom-3 right-3 sm:-bottom-5 sm:-right-4 z-20 w-24 sm:w-36 lg:w-44 rounded-xl border-[4px] sm:border-[6px] border-bg bg-bg shadow-[0_24px_60px_rgba(0,0,0,0.28)] transition-transform duration-500 hover:-translate-y-1 overflow-hidden">
                 <div className="relative aspect-[4/5] w-full overflow-hidden bg-surface">
                   <img
                     key={activeSlide.insetImage}
@@ -238,7 +238,7 @@ export const EditorialCarousel: React.FC<EditorialCarouselProps> = ({
         </div>
 
         {/* Bottom Editorial Progress Tabs */}
-        <div className="mt-14 grid grid-cols-2 gap-3 border-t border-line/60 pt-5 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-10 sm:mt-14 flex gap-2.5 overflow-x-auto pb-1 no-scrollbar border-t border-line/60 pt-5 sm:grid sm:grid-cols-3 lg:grid-cols-5 sm:gap-3 sm:overflow-visible sm:pb-0">
           {slides.map((slide, idx) => {
             const isActive = idx === safeIndex;
             return (
@@ -246,7 +246,7 @@ export const EditorialCarousel: React.FC<EditorialCarouselProps> = ({
                 key={slide.id}
                 type="button"
                 onClick={() => goTo(idx)}
-                className={`group relative flex flex-col items-start gap-1.5 rounded-xl border px-3.5 py-3 text-left transition-all cursor-pointer ${
+                className={`group relative flex min-w-[152px] shrink-0 sm:min-w-0 flex-col items-start gap-1.5 rounded-xl border px-3.5 py-3 text-left transition-all cursor-pointer ${
                   isActive
                     ? 'border-ink bg-surface/65 text-ink shadow-sm'
                     : 'border-line/70 bg-transparent text-muted hover:border-line hover:text-ink'

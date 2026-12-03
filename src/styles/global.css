@@ -315,6 +315,14 @@ html {
     font-variant-numeric: tabular-nums;
   }
 
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Seamless Hero Header States (no dull bar over hero at top scroll) */
   header[data-hero-nav='true'][data-scrolled='false'] {
     background-color: transparent;
@@ -327,6 +335,18 @@ html {
     border-color: var(--color-line);
     backdrop-filter: blur(20px);
     box-shadow: 0 12px 36px -22px color-mix(in srgb, var(--color-ink) 16%, transparent);
+  }
+
+  /* Mobile vertical backdrop fade so bottles stay visible above text without text collision */
+  .hero-scrim-mobile {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-bg) 64%, transparent) 0%,
+      color-mix(in srgb, var(--color-bg) 16%, transparent) 26%,
+      color-mix(in srgb, var(--color-bg) 28%, transparent) 60%,
+      color-mix(in srgb, var(--color-bg) 86%, transparent) 86%,
+      var(--color-bg) 100%
+    );
   }
 
   /* Theme-aware Hero atmospheric gradients (Light Ivory & Dark Obsidian both seamless) */

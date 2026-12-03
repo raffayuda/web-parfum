@@ -338,14 +338,16 @@ const itemListSchema = {
       <span data-editable-id="showcase-eyebrow">{showcaseEyebrow}</span><br /><span class="italic" data-editable-id="showcase-title">{showcaseTitle}</span>
     </SectionHeader>
 
-    <div data-stagger class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+    <div data-stagger class="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 no-scrollbar sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-6 sm:overflow-visible sm:pb-0">
       {
         allActivePerfumes.map((fragrance: any, idx: number) => (
-          <FragranceCard
-            fragrance={fragrance}
-            aspect="4 / 5"
-            loading={idx < 4 ? 'eager' : 'lazy'}
-          />
+          <div class="w-[74vw] max-w-[290px] shrink-0 snap-start sm:w-auto sm:max-w-none">
+            <FragranceCard
+              fragrance={fragrance}
+              aspect="4 / 5"
+              loading={idx < 4 ? 'eager' : 'lazy'}
+            />
+          </div>
         ))
       }
     </div>
@@ -406,14 +408,14 @@ const itemListSchema = {
     <Section tone="base" spacing="tight">
       <div class="rounded-2xl border border-line/70 bg-bg-tint/85 overflow-hidden">
         {/* 4-Pillar Horizontal Trust Bar */}
-        <div class="grid grid-cols-1 divide-y divide-line/70 sm:grid-cols-2 sm:divide-y-0 sm:gap-px sm:bg-line/70 lg:grid-cols-4">
+        <div class="grid grid-cols-2 gap-px bg-line/70 lg:grid-cols-4">
           {[
             { icon: 'ph:flask', title: 'Small Batch Jakarta', desc: 'Diracik teliti dalam jumlah terbatas' },
             { icon: 'ph:seal-check', title: 'Terdaftar BPOM & Halal', desc: 'Aman, teruji & tersertifikasi resmi' },
             { icon: 'ph:clock', title: 'Maceration 6 Minggu', desc: 'Aroma menyatu halus & tahan lama' },
             { icon: 'ph:shield-check', title: 'Kemasan Aman & Asuransi', desc: 'Pengiriman terlindungi se-Indonesia' },
           ].map((pillar) => (
-            <div class="flex items-start gap-3.5 bg-bg-tint p-6">
+            <div class="flex flex-col sm:flex-row items-start gap-3 sm:gap-3.5 bg-bg-tint p-4 sm:p-6">
               <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-accent">
                 <Icon name={pillar.icon} size={19} aria-hidden="true" />
               </div>
