@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { MembershipStatusBanner } from './MembershipStatusBanner';
 import { Button } from '../../components/ui/react/Button';
 import { Input } from '../../components/ui/react/Input';
 import { Modal } from '../../components/ui/react/Modal';
@@ -166,6 +167,8 @@ export const MembersTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <MembershipStatusBanner />
+
       {/* Header & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-5">
         <div>

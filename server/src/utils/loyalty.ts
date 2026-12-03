@@ -294,8 +294,8 @@ export async function syncUserLoyalty(userId: string): Promise<LoyaltySummary | 
   const summary = buildLoyaltySummary(totalSpent, paidOrdersCount, user.memberTier, config);
 
   const nextRole =
-    user.role === UserRole.ADMIN
-      ? UserRole.ADMIN
+    user.role === UserRole.ADMIN || user.role === UserRole.STORE_ADMIN
+      ? user.role
       : summary.isVip
         ? UserRole.MEMBER
         : UserRole.CUSTOMER;

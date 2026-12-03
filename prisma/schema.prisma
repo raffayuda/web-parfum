@@ -13,6 +13,7 @@ datasource db {
 
 enum UserRole {
   ADMIN
+  STORE_ADMIN
   MEMBER
   CUSTOMER
 }
@@ -31,8 +32,9 @@ model User {
   emailVerified Boolean       @default(false)
   image         String?
   phone         String?
-  role          UserRole      @default(CUSTOMER)
-  memberStatus  MemberStatus  @default(NONE)
+  role             UserRole      @default(CUSTOMER)
+  adminPermissions String[]      @default([])
+  memberStatus     MemberStatus  @default(NONE)
   memberTier    String?       // e.g. "Cercle Prive"
   memberSince   DateTime?
   createdAt     DateTime      @default(now())

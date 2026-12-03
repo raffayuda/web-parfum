@@ -219,12 +219,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       {step === 'qris' && orderResult && (
         <div className="space-y-5 text-center">
           {/* QR Code Container */}
-          <div className="p-4 bg-white border border-line inline-block shadow-sm">
+          <div className="p-4 bg-white border border-line inline-block shadow-sm space-y-2">
+            <p className="text-[0.62rem] font-bold uppercase tracking-[0.12em] text-neutral-700">
+              {orderResult.qrisMerchantName || 'OMOO INDONESIA'}
+            </p>
             <img
               src={orderResult.qrisQrCodeUrl}
               alt="QRIS OMOO Studio"
-              className="w-52 h-52 mx-auto"
+              className="w-52 h-52 mx-auto object-contain"
             />
+            <p className="text-[0.58rem] font-mono text-neutral-500">
+              NMID: {orderResult.qrisNmid || 'ID102026OMOO01'}
+            </p>
           </div>
 
           <div className="space-y-1">

@@ -33,6 +33,7 @@ export const uploadRoute = new Elysia({ prefix: '/upload' })
 
         const inputBuffer = Buffer.from(await file.arrayBuffer());
         const isReceipt = category === 'receipts';
+        const isQris = category === 'qris';
         const maxWidth = isReceipt ? 1200 : 1600;
         const maxHeight = isReceipt ? 1600 : 1600;
 
@@ -44,11 +45,11 @@ export const uploadRoute = new Elysia({ prefix: '/upload' })
             fit: 'inside',
             withoutEnlargement: true,
           })
-          .webp({ quality: 74, effort: 4 })
+          .webp({ quality: isQris ? 92 : 74, effort: 4 })
           .toBuffer();
 
-        // Extra compression pass if still relatively large
-        if (compressedBuffer.length > 220 * 1024) {
+        // Extra compression pass if still relatively large (skip aggressive downscale for QRIS so codes stay crisp)
+        if (!isQris && compressedBuffer.length > 220 * 1024) {
           compressedBuffer = await sharp(inputBuffer)
             .rotate()
             .resize({
@@ -58,6 +59,17 @@ export const uploadRoute = new Elysia({ prefix: '/upload' })
               withoutEnlargement: true,
             })
             .webp({ quality: 58, effort: 4 })
+            .toBuffer();
+        } else if (isQris && compressedBuffer.length > 650 * 1024) {
+          compressedBuffer = await sharp(inputBuffer)
+            .rotate()
+            .resize({
+              width: 1200,
+              height: 1200,
+              fit: 'inside',
+              withoutEnlargement: true,
+            })
+            .webp({ quality: 84, effort: 4 })
             .toBuffer();
         }
 

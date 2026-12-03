@@ -54,7 +54,11 @@ export const MemberPortal: React.FC = () => {
       if (res.success) {
         setAuthenticated(Boolean(res.authenticated));
         setCurrentUser(res.user || null);
-        setLoyalty(res.loyalty || null);
+        setLoyalty(
+          res.loyalty
+            ? { ...res.loyalty, membershipEnabled: res.membershipEnabled }
+            : { membershipEnabled: res.membershipEnabled }
+        );
       }
     } catch {
       toast.error('Gagal memuat status loyalty.');
@@ -82,6 +86,36 @@ export const MemberPortal: React.FC = () => {
   }
 
   const threshold = loyalty?.threshold ?? 2_500_000;
+  const isMembershipEnabled = (loyalty as any)?.membershipEnabled !== false;
+  if (!isMembershipEnabled) {
+    return (
+      <div className="max-w-2xl mx-auto border border-line bg-surface/25 p-8 text-center space-y-4">
+        <span className="px-2.5 py-1 text-[0.62rem] uppercase font-semibold tracking-[0.14em] border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 inline-block">
+          Program Sedang Nonaktif
+        </span>
+        <h2 className="font-display text-2xl sm:text-3xl font-light text-ink">
+          Fitur Membership Saat Ini Sedang Ditutup
+        </h2>
+        <p className="text-xs sm:text-sm text-muted leading-relaxed">
+          Program loyalitas dan manfaat keanggotaan sedang dinonaktifkan oleh pengelola toko. Anda tetap dapat melihat koleksi parfum serta riwayat pesanan Anda seperti biasa.
+        </p>
+        <div className="flex flex-wrap justify-center gap-3 pt-2">
+          <a
+            href="/collection"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-ink text-bg text-xs uppercase font-semibold tracking-[0.1em]"
+          >
+            Lihat Koleksi Parfum
+          </a>
+          <a
+            href="/account/orders"
+            className="inline-flex items-center gap-2 px-5 py-2.5 border border-line bg-bg hover:border-ink text-ink text-xs uppercase font-semibold tracking-[0.1em]"
+          >
+            My Orders
+          </a>
+        </div>
+      </div>
+    );
+  }
   const totalSpent = loyalty?.totalSpent ?? 0;
   const remainingForVip = loyalty?.remainingForVip ?? threshold;
   const progressPercent = loyalty?.progressPercent ?? 0;

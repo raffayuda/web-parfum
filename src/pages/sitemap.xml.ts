@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { prisma } from '../../server/src/db';
 import { fragrances as staticFragrances } from '../data/fragrances';
+import { isMembershipFeatureEnabled } from '../lib/storeSettings';
 
 export const prerender = false;
 
@@ -17,13 +18,26 @@ export const GET: APIRoute = async ({ site, url }) => {
   const baseUrl = (site ? site.toString() : `${url.protocol}//${url.host}`).replace(/\/$/, '');
   const nowIso = new Date().toISOString();
 
+  let membershipEnabled = true;
+  try {
+    const settingsPage = await prisma.page.findUnique({
+      where: { slug: 'site-settings' },
+      include: { sections: true },
+    });
+    if (settingsPage?.sections?.[0]?.contentData) {
+      membershipEnabled = isMembershipFeatureEnabled(settingsPage.sections[0].contentData as any);
+    }
+  } catch {}
+
   const staticRoutes = [
     { path: '/', changefreq: 'weekly', priority: '1.0', lastmod: nowIso },
     { path: '/collection/', changefreq: 'weekly', priority: '0.9', lastmod: nowIso },
     { path: '/find/', changefreq: 'monthly', priority: '0.8', lastmod: nowIso },
     { path: '/about/', changefreq: 'monthly', priority: '0.7', lastmod: nowIso },
     { path: '/gallery/', changefreq: 'weekly', priority: '0.7', lastmod: nowIso },
-    { path: '/member/', changefreq: 'monthly', priority: '0.7', lastmod: nowIso },
+    ...(membershipEnabled
+      ? [{ path: '/member/', changefreq: 'monthly', priority: '0.7', lastmod: nowIso }]
+      : []),
     { path: '/contact/', changefreq: 'monthly', priority: '0.7', lastmod: nowIso },
   ];
 

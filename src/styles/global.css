@@ -3,15 +3,15 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 @theme {
-  --color-bg: #e9eae3;
-  --color-bg-tint: #e2e4da;
-  --color-surface: #dfe1d6;
-  --color-ink: #141710;
-  --color-muted: #5d6356;
-  --color-line: #c4c7b9;
-  --color-accent: #4e5f1c;
+  --color-bg: #f1f0ea;
+  --color-bg-tint: #e8e8df;
+  --color-surface: #e3e3d8;
+  --color-ink: #151811;
+  --color-muted: #5a6052;
+  --color-line: #cdcfc2;
+  --color-accent: #4c5d1b;
   --color-accent-fill: #cbe17b;
-  --color-accent-tint: #dde5c2;
+  --color-accent-tint: #dfe6c8;
 
   --font-display: 'Cormorant Garamond', 'Iowan Old Style', 'Times New Roman', serif;
   --font-sans: 'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, sans-serif;
@@ -277,6 +277,79 @@ html {
   }
 }
 
+
+  /* ------------------------------------------------------------------
+     Modern Luxury Redesign Motion & Surface Utilities
+  ------------------------------------------------------------------- */
+  @keyframes omoo-kenburns {
+    0% {
+      transform: scale(1) translate3d(0, 0, 0);
+    }
+    50% {
+      transform: scale(1.06) translate3d(-0.6%, -0.4%, 0);
+    }
+    100% {
+      transform: scale(1.02) translate3d(0.4%, 0.2%, 0);
+    }
+  }
+
+  @keyframes omoo-caret {
+    0%, 49% {
+      opacity: 1;
+    }
+    50%, 100% {
+      opacity: 0;
+    }
+  }
+
+  .animate-omoo-kenburns {
+    animation: omoo-kenburns 24s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+
+  .animate-omoo-caret {
+    animation: omoo-caret 0.9s steps(1, end) infinite;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Seamless Hero Header States (no dull bar over hero at top scroll) */
+  header[data-hero-nav='true'][data-scrolled='false'] {
+    background-color: transparent;
+    border-color: transparent;
+    backdrop-filter: none;
+  }
+
+  header[data-hero-nav='true'][data-scrolled='true'] {
+    background-color: color-mix(in srgb, var(--color-bg) 92%, transparent);
+    border-color: var(--color-line);
+    backdrop-filter: blur(20px);
+    box-shadow: 0 12px 36px -22px color-mix(in srgb, var(--color-ink) 16%, transparent);
+  }
+
+  /* Theme-aware Hero atmospheric gradients (Light Ivory & Dark Obsidian both seamless) */
+  .hero-scrim-x {
+    background: linear-gradient(
+      90deg,
+      var(--color-bg) 0%,
+      color-mix(in srgb, var(--color-bg) 92%, transparent) 30%,
+      color-mix(in srgb, var(--color-bg) 62%, transparent) 54%,
+      color-mix(in srgb, var(--color-bg) 12%, transparent) 78%,
+      transparent 100%
+    );
+  }
+
+  .hero-scrim-y {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-bg) 42%, transparent) 0%,
+      transparent 28%,
+      transparent 70%,
+      color-mix(in srgb, var(--color-bg) 88%, transparent) 100%
+    );
+  }
 
 /* ------------------------------------------------------------------
    Hero entrance

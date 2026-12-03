@@ -4,6 +4,7 @@ import { OrderStatus, PaymentMethod, UserRole } from '@prisma/client';
 import { generateQrisPayload, generateQrCodeDataUrl } from '../utils/qrcode';
 import { hashPassword } from 'better-auth/crypto';
 import { syncLoyaltyForOrder } from '../utils/loyalty';
+import { getPrimaryAdminContact, resolveQrisConfig } from '../../../src/lib/storeSettings';
 
 export const ordersRoute = new Elysia({ prefix: '/orders' })
   // List all orders (Admin)
@@ -172,13 +173,25 @@ export const ordersRoute = new Elysia({ prefix: '/orders' })
           ? Number(data.totalAmount)
           : calculatedTotal + shippingCost;
 
-      // Generate QRIS payload & QR code Data URL
-      const qrisPayload = generateQrisPayload({
-        merchantName: process.env.QRIS_MERCHANT_NAME || 'OMOO STUDIO',
-        orderNumber,
-        amount: totalAmount,
-      });
-      const qrisQrCodeUrl = await generateQrCodeDataUrl(qrisPayload);
+      // Load store settings (QRIS custom image/merchant + Primary WhatsApp Admin)
+      let siteSettingsContent: any = {};
+      try {
+        const settingsPage = await prisma.page.findUnique({
+          where: { slug: 'site-settings' },
+          include: { sections: true },
+        });
+        siteSettingsContent = (settingsPage?.sections?.[0]?.contentData as any) || {};
+      } catch {}
+
+      const qrisConfig = resolveQrisConfig(siteSettingsContent);
+      const qrisPayload = qrisConfig.qrisImageUrl
+        ? 'CUSTOM_QRIS_IMAGE'
+        : generateQrisPayload({
+            merchantName: qrisConfig.qrisMerchantName || process.env.QRIS_MERCHANT_NAME || 'OMOO STUDIO',
+            orderNumber,
+            amount: totalAmount,
+          });
+      const qrisQrCodeUrl = qrisConfig.qrisImageUrl || (await generateQrCodeDataUrl(qrisPayload));
 
       // Auto-resolve userId if not provided
       let finalUserId = data.userId || null;
@@ -215,21 +228,11 @@ export const ordersRoute = new Elysia({ prefix: '/orders' })
         },
       });
 
-      // Prepare WhatsApp direct confirmation message URL using admin site-settings first
-      let adminWa = process.env.WHATSAPP_ADMIN_NUMBER || '6281200000000';
-      try {
-        const settingsPage = await prisma.page.findUnique({
-          where: { slug: 'site-settings' },
-          include: { sections: true },
-        });
-        const configuredWa = (settingsPage?.sections?.[0]?.contentData as any)?.whatsappNumber;
-        if (configuredWa) {
-          const digits = String(configuredWa).replace(/\D/g, '');
-          if (digits) {
-            adminWa = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
-          }
-        }
-      } catch {}
+      // Prepare WhatsApp direct confirmation message URL using primary admin WA from site-settings
+      const primaryContact = getPrimaryAdminContact(siteSettingsContent);
+      const adminWa =
+        primaryContact?.number ||
+        String(process.env.WHATSAPP_ADMIN_NUMBER || '6281200000000').replace(/\D/g, '');
 
       const itemsSummary = order.items
         .map((it) => `- ${it.quantity}x ${it.name} (${it.volume})`)
@@ -243,6 +246,9 @@ export const ordersRoute = new Elysia({ prefix: '/orders' })
         data: {
           ...order,
           qrisQrCodeUrl,
+          qrisMerchantName: qrisConfig.qrisMerchantName,
+          qrisNmid: qrisConfig.qrisNmid,
+          isCustomQris: Boolean(qrisConfig.qrisImageUrl),
           waConfirmationUrl,
         },
       };

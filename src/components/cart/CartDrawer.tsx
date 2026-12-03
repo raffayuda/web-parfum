@@ -12,6 +12,7 @@ import {
 } from '../../lib/cart';
 import { resolvePublicImageUrl } from '../../data/images';
 import { api } from '../../lib/api';
+import { getPrimaryAdminContact } from '../../lib/storeSettings';
 import { toast } from 'sonner';
 
 export const CartDrawer: React.FC = () => {
@@ -38,12 +39,9 @@ export const CartDrawer: React.FC = () => {
     api
       .getSettings()
       .then((res) => {
-        const wa = res?.data?.whatsappNumber;
-        if (wa) {
-          const digits = String(wa).replace(/\D/g, '');
-          if (digits) {
-            setAdminWaNumber(digits.startsWith('0') ? `62${digits.slice(1)}` : digits);
-          }
+        const primary = getPrimaryAdminContact(res?.data);
+        if (primary?.number) {
+          setAdminWaNumber(primary.number);
         }
       })
       .catch(() => {});
@@ -218,7 +216,7 @@ export const CartDrawer: React.FC = () => {
                   <a
                     href="/collection"
                     onClick={() => setIsOpen(false)}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 border border-ink bg-ink text-bg text-xs uppercase tracking-[0.12em] font-semibold hover:bg-ink/85 transition-colors"
+                    className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 border border-ink bg-ink text-bg text-xs uppercase tracking-[0.12em] font-semibold hover:bg-accent hover:border-accent transition-colors"
                   >
                     <span>Jelajahi Koleksi</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -244,7 +242,7 @@ export const CartDrawer: React.FC = () => {
                     <a
                       href="/checkout?mode=cart"
                       onClick={() => setIsOpen(false)}
-                      className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-ink text-bg hover:bg-ink/90 text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full px-5 py-3.5 bg-ink text-bg hover:bg-accent text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
                     >
                       <QrCode className="w-4 h-4 text-accent" />
                       <span>Checkout QRIS Sekarang</span>
@@ -258,7 +256,7 @@ export const CartDrawer: React.FC = () => {
                         toast.info('Silakan masuk atau daftar akun untuk bayar via QRIS agar pesanan tersimpan aman di My Orders.');
                         window.dispatchEvent(new Event('omoo:open-account-modal'));
                       }}
-                      className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-ink text-bg hover:bg-ink/90 text-xs font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full px-5 py-3.5 bg-ink text-bg hover:bg-ink/90 text-xs font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer"
                     >
                       <Lock className="w-4 h-4 text-accent" />
                       <span>Login / Daftar untuk Bayar QRIS</span>
@@ -270,7 +268,7 @@ export const CartDrawer: React.FC = () => {
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setIsOpen(false)}
-                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 border border-line bg-bg hover:border-ink text-ink text-xs font-semibold uppercase tracking-[0.12em] transition-colors"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 border border-line bg-bg hover:border-ink text-ink text-xs font-semibold uppercase tracking-[0.12em] transition-colors"
                   >
                     <MessageSquare className="w-4 h-4 text-emerald-600" />
                     <span>{isLoggedIn ? 'Pesan Keranjang via WhatsApp' : 'Pesan via WhatsApp (Tanpa Akun)'}</span>
@@ -311,7 +309,7 @@ export const CartDrawer: React.FC = () => {
         <ShoppingBag className="w-4 h-4" />
         <span className="hidden md:inline">Bag</span>
         {totalCount > 0 && (
-          <span className="min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center bg-ink text-bg text-[0.58rem] font-bold leading-none">
+          <span className="min-w-[18px] h-[18px] px-1 rounded-full inline-flex items-center justify-center bg-ink text-bg text-[0.58rem] font-bold leading-none tabular-nums">
             {totalCount}
           </span>
         )}

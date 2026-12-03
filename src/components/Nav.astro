@@ -7,25 +7,50 @@ import { CartDrawer } from './cart/CartDrawer';
 import { site } from '../data/site';
 
 const path = Astro.url.pathname;
+import { prisma } from '../../server/src/db';
+import { isMembershipFeatureEnabled } from '../lib/storeSettings';
+
+let membershipEnabled = true;
+try {
+  const settingsPage = await prisma.page.findUnique({
+    where: { slug: 'site-settings' },
+    include: { sections: true },
+  });
+  if (settingsPage?.sections?.[0]?.contentData) {
+    membershipEnabled = isMembershipFeatureEnabled(settingsPage.sections[0].contentData as any);
+  }
+} catch {}
+
 const items = [
   { href: '/collection', label: 'Collection', note: 'Empat komposisi 30 ml' },
   { href: '/about', label: 'About Us', note: 'Dari Grasse ke Jakarta' },
   { href: '/gallery', label: 'Gallery', note: 'Dokumentasi & Event OMOO' },
   { href: '/account/orders', label: 'My Orders', note: 'Order status & history' },
-  { href: '/member', label: 'Membership', note: 'Program Loyalty OMOO' },
+  ...(membershipEnabled
+    ? [{ href: '/member', label: 'Membership', note: 'Program Loyalty OMOO' }]
+    : []),
   { href: '/contact', label: 'Contact', note: 'Hubungi Kami & Lokasi Toko' },
 ];
 const isCurrent = (href: string) => path === href || path.startsWith(`${href}/`);
 
+const isHeroPage = path === '/' || path === '';
 const navLink =
-  'relative inline-block py-1.5 text-[0.7rem] font-medium uppercase leading-none tracking-[0.1em] text-muted transition-colors duration-300 ease-luxe hover:text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-px after:origin-left after:scale-x-0 after:bg-accent after:transition-transform after:duration-300 after:ease-luxe hover:after:scale-x-100';
+  'relative inline-block py-1.5 text-[0.7rem] font-medium uppercase leading-none tracking-[0.1em] text-muted transition-colors duration-300 ease-luxe hover:text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-px after:origin-left after:scale-x-0 after:bg-accent after:transition-transform after:duration-300 after:ease-luxe hover:after:scale-x-100 whitespace-nowrap';
 
 const actionLink =
   'text-[0.7rem] font-medium uppercase leading-none tracking-[0.1em] text-muted transition-colors duration-300 ease-luxe hover:text-ink';
 ---
 
 <header
-  class="sticky top-0 z-50 border-b border-line bg-bg/90 backdrop-blur-md backdrop-saturate-150"
+  data-site-header
+  data-hero-nav={isHeroPage ? 'true' : 'false'}
+  data-scrolled="false"
+  class:list={[
+    'z-50 border-b transition-all duration-500 ease-luxe',
+    isHeroPage
+      ? 'fixed inset-x-0 top-0 border-transparent bg-transparent'
+      : 'sticky top-0 border-line bg-bg/90 backdrop-blur-xl',
+  ]}
 >
   <div class="mx-auto flex min-h-[72px] w-full max-w-page items-center justify-between gap-6 px-gutter">
     <Wordmark variant="nav" />

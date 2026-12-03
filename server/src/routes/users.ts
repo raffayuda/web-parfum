@@ -2,6 +2,24 @@ import { Elysia } from 'elysia';
 import { prisma } from '../db';
 import { UserRole, MemberStatus } from '@prisma/client';
 import { hashPassword } from 'better-auth/crypto';
+import { auth } from '../auth';
+import {
+  DEFAULT_STORE_ADMIN_PERMISSIONS,
+  normalizeAdminPermissions,
+} from '../../../src/lib/adminPermissions';
+
+async function getActorFromRequest(request: Request) {
+  try {
+    const session = await auth.api.getSession({ headers: request.headers });
+    if (!session?.user?.id) return null;
+    return await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { id: true, role: true, adminPermissions: true },
+    });
+  } catch {
+    return null;
+  }
+}
 
 export const usersRoute = new Elysia({ prefix: '/users' })
   // List all users / customers (Admin)
@@ -26,6 +44,7 @@ export const usersRoute = new Elysia({ prefix: '/users' })
         email: true,
         phone: true,
         role: true,
+        adminPermissions: true,
         memberStatus: true,
         memberTier: true,
         memberSince: true,
@@ -99,13 +118,37 @@ export const usersRoute = new Elysia({ prefix: '/users' })
   })
 
   // Create new user (Admin)
-  .post('/', async ({ body, set }) => {
+  .post('/', async ({ body, request, set }) => {
     try {
-      const { name, email, phone, role = 'CUSTOMER', memberStatus = 'NONE', memberTier, password } = body as any;
+      const {
+        name,
+        email,
+        phone,
+        role = 'CUSTOMER',
+        adminPermissions,
+        memberStatus = 'NONE',
+        memberTier,
+        password,
+      } = body as any;
 
       if (!name || !email) {
         set.status = 400;
         return { success: false, message: 'Nama dan email wajib diisi.' };
+      }
+
+      const requestedRole = (role as UserRole) || UserRole.CUSTOMER;
+      const actor = await getActorFromRequest(request);
+      if (
+        (requestedRole === UserRole.ADMIN ||
+          requestedRole === UserRole.STORE_ADMIN ||
+          adminPermissions !== undefined) &&
+        actor?.role !== UserRole.ADMIN
+      ) {
+        set.status = 403;
+        return {
+          success: false,
+          message: 'Hanya Super Admin yang dapat membuat atau mengatur hak akses Admin Toko / Super Admin.',
+        };
       }
 
       const existing = await prisma.user.findUnique({ where: { email } });
@@ -114,12 +157,20 @@ export const usersRoute = new Elysia({ prefix: '/users' })
         return { success: false, message: 'Email sudah terdaftar.' };
       }
 
+      const resolvedPermissions =
+        requestedRole === UserRole.STORE_ADMIN
+          ? Array.isArray(adminPermissions)
+            ? normalizeAdminPermissions(adminPermissions)
+            : DEFAULT_STORE_ADMIN_PERMISSIONS
+          : [];
+
       const newUser = await prisma.user.create({
         data: {
           name,
           email,
           phone: phone || null,
-          role: (role as UserRole) || UserRole.CUSTOMER,
+          role: requestedRole,
+          adminPermissions: resolvedPermissions,
           memberStatus: (memberStatus as MemberStatus) || MemberStatus.NONE,
           memberTier: memberTier || null,
           memberSince: memberStatus === 'ACTIVE' ? new Date() : null,
@@ -152,15 +203,56 @@ export const usersRoute = new Elysia({ prefix: '/users' })
   })
 
   // Update existing user (Admin)
-  .put('/:id', async ({ params: { id }, body, set }) => {
+  .put('/:id', async ({ params: { id }, body, request, set }) => {
     try {
-      const { name, email, phone, role, memberStatus, memberTier, password } = body as any;
+      const { name, email, phone, role, adminPermissions, memberStatus, memberTier, password } = body as any;
+
+      const existingUser = await prisma.user.findUnique({
+        where: { id },
+        select: { id: true, role: true, adminPermissions: true },
+      });
+
+      if (!existingUser) {
+        set.status = 404;
+        return { success: false, message: 'Pengguna tidak ditemukan.' };
+      }
+
+      const actor = await getActorFromRequest(request);
+      const isTargetPrivileged =
+        existingUser.role === UserRole.ADMIN || existingUser.role === UserRole.STORE_ADMIN;
+      const isModifyingPrivilegedRole =
+        role !== undefined &&
+        (role === UserRole.ADMIN ||
+          role === UserRole.STORE_ADMIN ||
+          role !== existingUser.role);
+      const isModifyingPermissions = adminPermissions !== undefined;
+
+      if (
+        (isTargetPrivileged || isModifyingPrivilegedRole || isModifyingPermissions) &&
+        actor?.role !== UserRole.ADMIN
+      ) {
+        set.status = 403;
+        return {
+          success: false,
+          message: 'Hanya Super Admin yang berhak mengubah role atau hak akses Admin Toko / Super Admin.',
+        };
+      }
 
       const dataToUpdate: any = {};
       if (name !== undefined) dataToUpdate.name = name;
       if (email !== undefined) dataToUpdate.email = email;
       if (phone !== undefined) dataToUpdate.phone = phone;
       if (role !== undefined) dataToUpdate.role = role as UserRole;
+      const effectiveRole = (role as UserRole) ?? existingUser.role;
+      if (effectiveRole === UserRole.STORE_ADMIN) {
+        if (adminPermissions !== undefined) {
+          dataToUpdate.adminPermissions = normalizeAdminPermissions(adminPermissions);
+        } else if (role === UserRole.STORE_ADMIN && existingUser.role !== UserRole.STORE_ADMIN) {
+          dataToUpdate.adminPermissions = DEFAULT_STORE_ADMIN_PERMISSIONS;
+        }
+      } else if (role !== undefined) {
+        dataToUpdate.adminPermissions = [];
+      }
       if (memberStatus !== undefined) {
         dataToUpdate.memberStatus = memberStatus as MemberStatus;
         if (memberStatus === 'ACTIVE') dataToUpdate.memberSince = new Date();
@@ -206,8 +298,35 @@ export const usersRoute = new Elysia({ prefix: '/users' })
   })
 
   // Delete user (Admin)
-  .delete('/:id', async ({ params: { id }, set }) => {
+  .delete('/:id', async ({ params: { id }, request, set }) => {
     try {
+      const targetUser = await prisma.user.findUnique({
+        where: { id },
+        select: { id: true, role: true },
+      });
+
+      if (!targetUser) {
+        set.status = 404;
+        return { success: false, message: 'Pengguna tidak ditemukan.' };
+      }
+
+      const actor = await getActorFromRequest(request);
+      if (actor?.id === id) {
+        set.status = 400;
+        return { success: false, message: 'Tidak dapat menghapus akun yang sedang digunakan.' };
+      }
+
+      if (
+        (targetUser.role === UserRole.ADMIN || targetUser.role === UserRole.STORE_ADMIN) &&
+        actor?.role !== UserRole.ADMIN
+      ) {
+        set.status = 403;
+        return {
+          success: false,
+          message: 'Hanya Super Admin yang berhak menghapus akun Admin / Admin Toko.',
+        };
+      }
+
       // Clean up relations first
       await prisma.session.deleteMany({ where: { userId: id } });
       await prisma.account.deleteMany({ where: { userId: id } });

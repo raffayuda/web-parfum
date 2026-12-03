@@ -59,7 +59,7 @@ export const AddToCartButton: React.FC<AddToCartButtonProps> = ({
     <button
       type="button"
       onClick={handleClick}
-      className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 border border-line bg-surface/30 hover:border-ink hover:bg-surface text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink transition-colors cursor-pointer ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 border border-line bg-surface/45 hover:border-ink hover:bg-ink hover:text-bg text-[0.64rem] font-semibold uppercase tracking-[0.12em] text-ink transition-all duration-300 ease-luxe active:scale-[0.98] whitespace-nowrap cursor-pointer ${className}`}
     >
       {justAdded ? (
         <>

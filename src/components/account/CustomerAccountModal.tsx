@@ -3,6 +3,7 @@ import { Modal } from '../ui/react/Modal';
 import { Button } from '../ui/react/Button';
 import { Input } from '../ui/react/Input';
 import { api, API_BASE } from '../../lib/api';
+import { isAnyAdminRole } from '../../lib/adminPermissions';
 import { toast } from 'sonner';
 import { User, Package, LogOut, Shield, Award, ArrowLeft, MailCheck } from 'lucide-react';
 import { ForgotPasswordPanel } from '../auth/ForgotPasswordPanel';
@@ -41,6 +42,7 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
 
   const [activeTab, setActiveTab] = useState<'login' | 'register' | 'quick-track'>('login');
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [membershipEnabled, setMembershipEnabled] = useState(true);
 
   // Form states
   const [email, setEmail] = useState('');
@@ -78,6 +80,15 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
     }
 
     checkUser();
+
+    api
+      .getSettings()
+      .then((res) => {
+        if (res?.data && res.data.membershipEnabled !== undefined) {
+          setMembershipEnabled(res.data.membershipEnabled !== false);
+        }
+      })
+      .catch(() => {});
 
     const handleOpenAccount = () => {
       setIsOpen(true);
@@ -320,14 +331,16 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
                   <h4 className="font-display text-2xl text-ink font-normal">{currentUser.name}</h4>
                   <p className="text-xs text-muted mt-0.5">{currentUser.email}</p>
                 </div>
-                {currentUser.memberTier === 'Collector' ? (
-                  <span className="px-2.5 py-1 text-[0.62rem] uppercase tracking-[0.1em] font-semibold bg-accent-fill/25 text-ink border border-accent">
-                    Collector VIP
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-1 text-[0.62rem] uppercase tracking-[0.1em] font-medium bg-surface text-muted border border-line">
-                    Member
-                  </span>
+                {membershipEnabled && (
+                  currentUser.memberTier === 'Collector' ? (
+                    <span className="px-2.5 py-1 text-[0.62rem] uppercase tracking-[0.1em] font-semibold bg-accent-fill/25 text-ink border border-accent">
+                      Collector VIP
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-1 text-[0.62rem] uppercase tracking-[0.1em] font-medium bg-surface text-muted border border-line">
+                      Member
+                    </span>
+                  )
                 )}
               </div>
             </div>
@@ -344,18 +357,20 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
                 <span>&rarr;</span>
               </a>
 
-              <a
-                href="/member"
-                className="w-full flex items-center justify-between p-3.5 border border-line bg-bg hover:border-ink transition-colors text-xs font-semibold uppercase tracking-[0.08em] text-ink"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Award className="w-4 h-4 text-accent" />
-                  <span>Loyalty Membership</span>
-                </div>
-                <span>&rarr;</span>
-              </a>
+              {membershipEnabled && (
+                <a
+                  href="/member"
+                  className="w-full flex items-center justify-between p-3.5 border border-line bg-bg hover:border-ink transition-colors text-xs font-semibold uppercase tracking-[0.08em] text-ink"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Award className="w-4 h-4 text-accent" />
+                    <span>Loyalty Membership</span>
+                  </div>
+                  <span>&rarr;</span>
+                </a>
+              )}
 
-              {currentUser.role === 'ADMIN' && (
+              {isAnyAdminRole(currentUser.role) && (
                 <a
                   href="/admin"
                   className="w-full flex items-center justify-between p-3.5 border border-accent bg-accent/10 hover:bg-accent/20 transition-colors text-xs font-semibold uppercase tracking-[0.08em] text-ink"

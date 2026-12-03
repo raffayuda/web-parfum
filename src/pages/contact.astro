@@ -7,9 +7,15 @@ import Section from '../components/ui/Section.astro';
 import SocialLinks from '../components/ui/SocialLinks.astro';
 import Faq from '../components/ui/Faq.astro';
 import { Icon } from 'astro-icon/components';
-import { site, whatsappHref } from '../data/site';
+import { site } from '../data/site';
 import { prisma } from '../../server/src/db';
 import { defaultSettings } from '../../server/src/routes/settings';
+import {
+  buildWhatsappHref,
+  getPrimaryAdminContact,
+  normalizeWaDigits,
+  resolveAdminContacts,
+} from '../lib/storeSettings';
 
 export const prerender = false;
 
@@ -63,11 +69,12 @@ const country = dbElements['contact-country'] || settings.country || site.addres
 const hours = dbElements['contact-hours'] || settings.hours || 'Senin - Sabtu: 10.00 - 20.00 WIB';
 const visitNote = dbElements['contact-visit-note'] || settings.visitNote || 'Dengan janji temu';
 const email = dbElements['contact-email'] || settings.email || site.email;
-const whatsappDisplay = settings.whatsappDisplay || site.whatsapp.display;
-const whatsappRaw = String(settings.whatsappNumber || site.whatsapp.number).replace(/\D/g, '');
-const whatsappNum = whatsappRaw.startsWith('0') ? `62${whatsappRaw.slice(1)}` : whatsappRaw;
-const dynamicWhatsappHref = (text: string) =>
-  `https://wa.me/${whatsappNum}?text=${encodeURIComponent(text)}`;
+const adminContacts = resolveAdminContacts(settings);
+const primaryAdminContact = getPrimaryAdminContact(settings);
+const whatsappDisplay = primaryAdminContact.display || settings.whatsappDisplay || site.whatsapp.display;
+const whatsappNum = primaryAdminContact.number || normalizeWaDigits(settings.whatsappNumber) || site.whatsapp.number;
+const dynamicWhatsappHref = (text: string, targetNum = whatsappNum) =>
+  buildWhatsappHref(text, targetNum);
 
 const mapLat = Number(settings.mapLat) || -6.2297;
 const mapLng = Number(settings.mapLng) || 106.8073;
@@ -183,10 +190,10 @@ const contactSchemas = [
     </div>
   </PageHeader>
 
-  <Section spacing="tight" class="pt-0">
+  <Section spacing="tight">
     <div class="grid gap-10 lg:grid-cols-12 lg:items-start">
       {/* Peta Lokasi Kantor Perusahaan */}
-      <div class="lg:col-span-5 border border-line bg-surface/20 flex flex-col">
+      <div class="lg:col-span-5 rounded-2xl overflow-hidden border border-line/70 bg-surface/20 flex flex-col">
         <div class="relative w-full aspect-[4/5] min-h-[380px] bg-surface overflow-hidden">
           <iframe
             title={`Peta Lokasi ${officeTitle}`}
@@ -197,7 +204,7 @@ const contactSchemas = [
             allowfullscreen
           />
         </div>
-        <div class="p-4 border-t border-line bg-bg flex items-center justify-between gap-3 text-xs">
+        <div class="p-4 border-t border-line/70 bg-bg flex items-center justify-between gap-3 text-xs">
           <div class="min-w-0">
             <span class="text-[0.6rem] uppercase tracking-[0.14em] text-accent font-semibold block">
               Peta Kantor Perusahaan
@@ -208,7 +215,7 @@ const contactSchemas = [
             href={googleMapsExternalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 border border-line hover:border-ink text-[0.65rem] uppercase tracking-wider font-semibold text-ink transition-colors"
+            class="shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 border border-line hover:border-ink text-[0.65rem] uppercase tracking-wider font-semibold text-ink transition-colors"
           >
             <span>Google Maps</span>
             <span aria-hidden="true">&rarr;</span>
@@ -248,19 +255,23 @@ const contactSchemas = [
               </a>
             </dd>
           </div>
-          <div class="flex items-baseline justify-between gap-6 border-b border-line py-3">
-            <dt class="text-[0.65rem] uppercase tracking-[0.12em] text-muted">WhatsApp</dt>
-            <dd class="text-right text-[0.9rem]">
-              <a
-                class="underline underline-offset-4 transition-colors hover:text-accent"
-                href={dynamicWhatsappHref('Halo OMOO, saya ingin bertanya tentang koleksi dan pemesanan.')}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {whatsappDisplay}
-              </a>
-            </dd>
-          </div>
+          {adminContacts.map((contact, idx) => (
+            <div class="flex items-baseline justify-between gap-6 border-b border-line py-3">
+              <dt class="text-[0.65rem] uppercase tracking-[0.12em] text-muted">
+                {adminContacts.length > 1 ? `WhatsApp (${contact.label || `Admin ${idx + 1}`})` : 'WhatsApp'}
+              </dt>
+              <dd class="text-right text-[0.9rem]">
+                <a
+                  class="underline underline-offset-4 transition-colors hover:text-accent"
+                  href={dynamicWhatsappHref('Halo OMOO, saya ingin bertanya tentang koleksi dan pemesanan.', contact.number)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {contact.display}
+                </a>
+              </dd>
+            </div>
+          ))}
         </dl>
 
         <div class="mt-8 flex flex-col items-start gap-4">

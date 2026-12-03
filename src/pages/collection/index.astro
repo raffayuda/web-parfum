@@ -67,8 +67,8 @@ const enrichedFragrances: Fragrance[] = (dbPerfumes.length > 0 ? dbPerfumes : fr
   };
 });
 
-const filterActive = 'border-accent text-ink';
-const filterIdle = 'border-transparent text-muted hover:text-ink';
+const filterActive = 'border-ink bg-ink text-bg';
+const filterIdle = 'border-line bg-surface/40 text-muted hover:border-ink hover:text-ink';
 const siteUrl = (Astro.site ? Astro.site.toString() : Astro.url.origin).replace(/\/$/, '');
 
 const collectionSchemas = [
@@ -118,7 +118,7 @@ const collectionSchemas = [
   </PageHeader>
 
   <div>
-    <div class="static top-[72px] z-30 border-y border-line bg-bg md:sticky">
+    <div class="static top-[72px] z-30 border-b border-line/70 bg-bg md:sticky">
       <div class="mx-auto w-full max-w-page px-gutter">
         <div class="flex flex-col gap-4 py-4 md:flex-row md:items-center md:justify-between md:gap-8">
           <div
@@ -133,7 +133,7 @@ const collectionSchemas = [
                   data-filter={family}
                   aria-pressed={index === 0 ? 'true' : 'false'}
                   class:list={[
-                    'whitespace-nowrap border-b py-1.5 text-[0.7rem] font-medium uppercase leading-none tracking-[0.1em] transition-colors duration-300 ease-luxe',
+                    'whitespace-nowrap rounded-full border px-4 py-2 text-[0.68rem] font-medium uppercase leading-none tracking-[0.1em] transition-all duration-300 ease-luxe cursor-pointer',
                     index === 0 ? filterActive : filterIdle,
                   ]}
                 >
@@ -160,7 +160,7 @@ const collectionSchemas = [
     <Section spacing="tight">
       <h2 class="sr-only">Semua parfum</h2>
 
-      <div data-stagger class="grid gap-x-gutter gap-y-16 sm:grid-cols-2 lg:grid-cols-3">
+      <div data-stagger class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {
           enrichedFragrances.map((fragrance, index) => (
             <div
@@ -191,8 +191,8 @@ const collectionSchemas = [
   const status = document.querySelector<HTMLElement>('[data-filter-status]');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const activeClasses = ['border-accent', 'text-ink'];
-  const idleClasses = ['border-transparent', 'text-muted'];
+  const activeClasses = ['border-ink', 'bg-ink', 'text-bg'];
+  const idleClasses = ['border-line', 'bg-surface/40', 'text-muted'];
 
   const applyFilter = (family: string) => {
     let count = 0;

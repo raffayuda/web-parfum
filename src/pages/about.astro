@@ -149,14 +149,10 @@ const aboutSchemas = [
   {/* Hero Split Section */}
   {showAboutHero && (
   <div data-section-template="about-hero" data-section-name="Filosofi Peracikan">
-  <Section spacing="tight" class="pt-0">
+  <Section spacing="tight">
     <div class="grid gap-12 lg:grid-cols-12 lg:items-center">
       <div class="lg:col-span-6 relative">
-        <span
-          aria-hidden="true"
-          class="pointer-events-none absolute -left-3 -top-3 bottom-6 right-6 border border-line/70"
-        ></span>
-        <div class="relative z-10" data-editable-img="about-hero-img">
+        <div class="relative z-10 overflow-hidden rounded-t-[190px] rounded-b-2xl border border-line/70 shadow-[0_24px_60px_-28px_color-mix(in_srgb,var(--color-ink)_25%,transparent)]" data-editable-img="about-hero-img">
           <Media
             src={getImg('about-hero-img', '/images/products/trio-editorial.webp')}
             alt="Koleksi Perdana OMOO Eau de Parfum 30 ml"
@@ -167,7 +163,7 @@ const aboutSchemas = [
             reveal
           />
         </div>
-        <div class="relative z-20 -mt-10 ml-auto mr-3 w-56 border border-line bg-bg/95 px-4 py-3 backdrop-blur-sm shadow-lg">
+        <div class="relative z-20 -mt-10 ml-auto mr-3 w-56 rounded-xl border border-line bg-bg/92 px-4 py-3 backdrop-blur-md shadow-lg">
           <span class="block text-[0.58rem] font-semibold uppercase tracking-[0.16em] text-accent" data-editable-id="about-hero-badge">
             {getTxt('about-hero-badge', 'Edisi Perdana • Jakarta')}
           </span>
@@ -256,9 +252,9 @@ const aboutSchemas = [
         {chapters.map((c) => (
           <a
             href={`/collection/${c.slug}/`}
-            class="group space-y-4 border border-line bg-bg p-4 transition-all duration-300 hover:-translate-y-1 hover:border-ink flex flex-col"
+            class="group space-y-4 rounded-2xl border border-line/70 bg-bg p-4 transition-all duration-300 hover:-translate-y-1 hover:border-accent/70 hover:shadow-lg flex flex-col"
           >
-            <div data-editable-img={`${c.key}-img`} class="overflow-hidden">
+            <div data-editable-img={`${c.key}-img`} class="overflow-hidden rounded-t-[140px] rounded-b-xl border border-line/50">
               <Media
                 src={c.image}
                 alt={c.alt}

@@ -8,8 +8,8 @@ import Section from '../../components/ui/Section.astro';
 import FragranceCard from '../../components/FragranceCard.astro';
 import { bySlug, fragrances, priceLabel } from '../../data/fragrances';
 import { resolvePublicImageUrl } from '../../data/images';
-import { whatsappHref } from '../../data/site';
 import { prisma } from '../../../server/src/db';
+import { buildWhatsappHref, getPrimaryAdminContact } from '../../lib/storeSettings';
 import { ProductOrderActions } from '../../components/checkout/ProductOrderActions';
 import { ProductGalleryViewer, type ProductGalleryImageItem } from '../../components/collection/ProductGalleryViewer';
 
@@ -95,8 +95,19 @@ pushUniqueImage(fragrance.macro, fragrance.macroAlt || `Kemasan ${fragrance.name
 const productGallery = rawGallery;
 const isAvailable = fragrance.isAvailable;
 const related = fragrance.related.map((slug: string) => bySlug(slug) || (fragrances.find(f => f.slug === slug))).filter(Boolean);
-const productWhatsapp = whatsappHref(
-  `Halo OMOO, saya ingin memesan ${fragrance.name} (${fragrance.volume}, ${priceLabel(fragrance.price)}). Mohon info ketersediaan dan pengiriman.`
+let primaryWaNumber: string | undefined;
+try {
+  const settingsPage = await prisma.page.findUnique({
+    where: { slug: 'site-settings' },
+    include: { sections: true },
+  });
+  if (settingsPage?.sections?.[0]?.contentData) {
+    primaryWaNumber = getPrimaryAdminContact(settingsPage.sections[0].contentData as any).number;
+  }
+} catch {}
+const productWhatsapp = buildWhatsappHref(
+  `Halo OMOO, saya ingin memesan ${fragrance.name} (${fragrance.volume}, ${priceLabel(fragrance.price)}). Mohon info ketersediaan dan pengiriman.`,
+  primaryWaNumber
 );
 const notes = [
   { label: 'Top', items: fragrance.notes.top },

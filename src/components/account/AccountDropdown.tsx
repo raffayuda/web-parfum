@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, API_BASE } from '../../lib/api';
+import { hasAdminPermission, isAnyAdminRole, isSuperAdminRole } from '../../lib/adminPermissions';
 import { CustomerAccountModal } from './CustomerAccountModal';
 import { toast } from 'sonner';
 import {
@@ -17,6 +18,8 @@ export const AccountDropdown: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [canVisualEdit, setCanVisualEdit] = useState(false);
+  const [membershipEnabled, setMembershipEnabled] = useState(true);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [isEditActive, setIsEditActive] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -30,14 +33,17 @@ export const AccountDropdown: React.FC = () => {
       try {
         const u = JSON.parse(cachedUser);
         setCurrentUser(u);
-        setIsAdmin(u.role === 'ADMIN');
+        setIsAdmin(isAnyAdminRole(u.role));
+        setCanVisualEdit(hasAdminPermission(u, 'visual-editor'));
       } catch {
         setCurrentUser(null);
         setIsAdmin(false);
+        setCanVisualEdit(false);
       }
     } else {
       setCurrentUser(null);
       setIsAdmin(false);
+      setCanVisualEdit(false);
     }
   };
 
@@ -66,16 +72,29 @@ export const AccountDropdown: React.FC = () => {
       .then((res) => {
         if (res?.success && res.user) {
           setCurrentUser(res.user);
-          setIsAdmin(res.user.role === 'ADMIN');
+          setIsAdmin(isAnyAdminRole(res.user.role));
+          setCanVisualEdit(hasAdminPermission(res.user, 'visual-editor'));
           localStorage.setItem('omoo_customer_user', JSON.stringify(res.user));
-          if (res.user.role === 'ADMIN') {
+          if (isAnyAdminRole(res.user.role)) {
             localStorage.setItem('omoo_admin_session', 'active');
+          } else {
+            localStorage.removeItem('omoo_admin_session');
           }
         } else if (res && res.user === null) {
           localStorage.removeItem('omoo_customer_user');
           localStorage.removeItem('omoo_admin_session');
           setCurrentUser(null);
           setIsAdmin(false);
+          setCanVisualEdit(false);
+        }
+      })
+      .catch(() => {});
+
+    api
+      .getSettings()
+      .then((res) => {
+        if (res?.data && res.data.membershipEnabled !== undefined) {
+          setMembershipEnabled(res.data.membershipEnabled !== false);
         }
       })
       .catch(() => {});
@@ -132,7 +151,7 @@ export const AccountDropdown: React.FC = () => {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 py-1.5 px-2.5 border border-line/60 bg-surface/30 hover:border-ink hover:bg-surface text-ink text-[0.7rem] font-medium uppercase tracking-[0.1em] transition-all duration-300 ease-luxe cursor-pointer rounded-none"
+        className="flex items-center gap-1.5 py-1.5 px-3 rounded-full border border-line/70 bg-surface/40 hover:border-ink hover:bg-surface text-ink text-[0.7rem] font-medium uppercase tracking-[0.1em] transition-all duration-300 ease-luxe cursor-pointer"
         aria-expanded={isOpen}
         aria-haspopup="true"
       >
@@ -167,9 +186,9 @@ export const AccountDropdown: React.FC = () => {
                     </p>
                     {isAdmin ? (
                       <span className="px-1.5 py-0.5 text-[0.58rem] font-bold bg-ink text-bg uppercase tracking-widest">
-                        ADMIN
+                        {isSuperAdminRole(currentUser.role) ? 'ADMIN' : 'ADMIN TOKO'}
                       </span>
-                    ) : currentUser.memberTier === 'Collector' ? (
+                    ) : !membershipEnabled ? null : currentUser.memberTier === 'Collector' ? (
                       <span className="px-1.5 py-0.5 text-[0.58rem] font-semibold bg-accent-fill/30 text-ink border border-accent uppercase tracking-wider">
                         COLLECTOR
                       </span>
@@ -194,16 +213,18 @@ export const AccountDropdown: React.FC = () => {
                       <span>Dashboard Admin</span>
                     </a>
 
-                    <button
-                      type="button"
-                      onClick={handleToggleEditMode}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs uppercase tracking-wider font-semibold text-ink hover:bg-surface transition-colors text-left cursor-pointer"
-                    >
-                      <Edit3 className={`w-4 h-4 ${isEditActive ? 'text-emerald-400' : 'text-accent'}`} />
-                      <span>
-                        {isEditActive ? 'Tutup Editor Visual' : 'Edit Teks & Foto Halaman'}
-                      </span>
-                    </button>
+                    {canVisualEdit && (
+                      <button
+                        type="button"
+                        onClick={handleToggleEditMode}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs uppercase tracking-wider font-semibold text-ink hover:bg-surface transition-colors text-left cursor-pointer"
+                      >
+                        <Edit3 className={`w-4 h-4 ${isEditActive ? 'text-emerald-400' : 'text-accent'}`} />
+                        <span>
+                          {isEditActive ? 'Tutup Editor Visual' : 'Edit Teks & Foto Halaman'}
+                        </span>
+                      </button>
+                    )}
                   </>
                 )}
 
@@ -217,14 +238,16 @@ export const AccountDropdown: React.FC = () => {
                   <span>My Orders</span>
                 </a>
 
-                <a
-                  href="/member"
-                  onClick={() => setIsOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 text-xs uppercase tracking-wider text-muted hover:text-ink hover:bg-surface transition-colors"
-                >
-                  <Award className="w-4 h-4 text-muted" />
-                  <span>Loyalty Membership</span>
-                </a>
+                {membershipEnabled && (
+                  <a
+                    href="/member"
+                    onClick={() => setIsOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 text-xs uppercase tracking-wider text-muted hover:text-ink hover:bg-surface transition-colors"
+                  >
+                    <Award className="w-4 h-4 text-muted" />
+                    <span>Loyalty Membership</span>
+                  </a>
+                )}
 
                 {/* LOGOUT BUTTON */}
                 <div className="pt-1 border-t border-line">

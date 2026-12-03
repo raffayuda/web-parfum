@@ -1,35 +1,80 @@
 ---
 import { Icon } from 'astro-icon/components';
-import { site, whatsappHref } from '../../data/site';
+import { site } from '../../data/site';
+import { prisma } from '../../../server/src/db';
+import { defaultSettings } from '../../../server/src/routes/settings';
+import {
+  buildWhatsappHref,
+  getPrimaryAdminContact,
+  resolveSocialChannels,
+} from '../../lib/storeSettings';
 
 interface Props {
   class?: string;
   variant?: 'tiles' | 'inline' | 'icons';
   whatsapp?: boolean;
   showHandle?: boolean;
+  settingsData?: Record<string, any> | null;
 }
 
-const { class: className, variant = 'inline', whatsapp = false, showHandle = false } = Astro.props;
+const {
+  class: className,
+  variant = 'inline',
+  whatsapp = false,
+  showHandle = false,
+  settingsData,
+} = Astro.props;
 
-const iconNames: Record<string, string> = {
-  Instagram: 'ph:instagram-logo',
-  TikTok: 'ph:tiktok-logo',
-  Pinterest: 'ph:pinterest-logo',
-  WhatsApp: 'ph:whatsapp-logo',
-};
+let resolvedSettings: Record<string, any> = settingsData || { ...defaultSettings };
+if (!settingsData) {
+  try {
+    const page = await prisma.page.findUnique({
+      where: { slug: 'site-settings' },
+      include: { sections: true },
+    });
+    if (page && page.sections.length > 0) {
+      resolvedSettings = {
+        ...defaultSettings,
+        ...((page.sections[0].contentData as any) || {}),
+      };
+    }
+  } catch {}
+}
+
+function getPlatformIcon(platform: string): string {
+  const key = platform.trim().toLowerCase();
+  if (key.includes('instagram')) return 'ph:instagram-logo';
+  if (key.includes('facebook')) return 'ph:facebook-logo';
+  if (key.includes('threads')) return 'ph:threads-logo';
+  if (key.includes('tiktok')) return 'ph:tiktok-logo';
+  if (key.includes('pinterest')) return 'ph:pinterest-logo';
+  if (key.includes('youtube')) return 'ph:youtube-logo';
+  if (key.includes('twitter') || key === 'x' || key.startsWith('x ')) return 'ph:x-logo';
+  if (key.includes('linkedin')) return 'ph:linkedin-logo';
+  if (key.includes('shopee') || key.includes('tokopedia') || key.includes('shop')) return 'ph:shopping-bag';
+  if (key.includes('whatsapp')) return 'ph:whatsapp-logo';
+  return 'ph:globe';
+}
+
+const primaryWa = getPrimaryAdminContact(resolvedSettings);
+const socialList = resolveSocialChannels(resolvedSettings);
 
 const channels = [
-  ...site.socials.map((social) => ({
-    ...social,
-    icon: iconNames[social.label],
-  })),
+  ...socialList
+    .filter((social) => social.url || social.handle)
+    .map((social) => ({
+      label: social.platform || 'Sosial Media',
+      handle: social.handle || social.platform,
+      href: social.url || '#',
+      icon: getPlatformIcon(social.platform || ''),
+    })),
   ...(whatsapp
     ? [
         {
           label: 'WhatsApp',
-          handle: site.whatsapp.display,
-          href: whatsappHref('Halo OMOO, saya ingin bertanya tentang koleksi parfum Anda.'),
-          icon: iconNames.WhatsApp,
+          handle: primaryWa.display || site.whatsapp.display,
+          href: buildWhatsappHref('Halo OMOO, saya ingin bertanya tentang koleksi parfum Anda.', primaryWa.number),
+          icon: 'ph:whatsapp-logo',
         },
       ]
     : []),

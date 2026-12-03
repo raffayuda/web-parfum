@@ -3,6 +3,18 @@ import { api } from '../../lib/api';
 import { Button } from '../../components/ui/react/Button';
 import { Input } from '../../components/ui/react/Input';
 import { InteractivePinMap } from '../../components/checkout/InteractivePinMap';
+import { MembershipStatusBanner } from './MembershipStatusBanner';
+import {
+  DEFAULT_ADMIN_CONTACTS,
+  DEFAULT_QRIS_CONFIG,
+  DEFAULT_SOCIALS,
+  formatWaDisplay,
+  normalizeWaDigits,
+  resolveAdminContacts,
+  resolveSocialChannels,
+  type AdminContact,
+  type SocialChannel,
+} from '../../lib/storeSettings';
 import { toast } from 'sonner';
 import {
   Save,
@@ -16,6 +28,11 @@ import {
   CheckCircle2,
   Building,
   Loader2,
+  Plus,
+  Trash2,
+  Star,
+  QrCode,
+  Upload,
 } from 'lucide-react';
 
 function extractCoordsFromMapsText(text: string): { lat: number; lng: number } | null {
@@ -52,15 +69,17 @@ function extractCoordsFromMapsText(text: string): { lat: number; lng: number } |
 export const SettingsTab: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingQris, setIsUploadingQris] = useState(false);
   const [isResolvingMap, setIsResolvingMap] = useState(false);
   const resolveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<any>({
     brandName: 'OMOO',
     tagline: 'Haute Parfumerie Jakarta — Grasse',
     phone: '+62 21 555 0192',
     whatsappNumber: '6281200000000',
     whatsappDisplay: '+62 812 0000 0000',
+    adminContacts: DEFAULT_ADMIN_CONTACTS as AdminContact[],
     email: 'hello@omoo.studio',
     officeTitle: 'Kantor & Studio OMOO',
     street: 'Jl. Senopati No. 42, Kebayoran Baru',
@@ -72,12 +91,17 @@ export const SettingsTab: React.FC = () => {
     hours: 'Senin - Sabtu: 10:00 - 20:00 WIB | Minggu: Janji Temu',
     visitNote: 'Kunjungan dengan janji temu',
     shippingFee: 25000,
+    membershipEnabled: true,
+    socials: DEFAULT_SOCIALS as SocialChannel[],
+    qrisImageUrl: DEFAULT_QRIS_CONFIG.qrisImageUrl,
+    qrisMerchantName: DEFAULT_QRIS_CONFIG.qrisMerchantName,
+    qrisNmid: DEFAULT_QRIS_CONFIG.qrisNmid,
     instagramHandle: '@omoo.parfums',
     instagramUrl: 'https://www.instagram.com/omoo.parfums/',
-    tiktokHandle: '@omoo.parfums',
-    tiktokUrl: 'https://www.tiktok.com/@omoo.parfums',
-    pinterestHandle: 'omoo parfums',
-    pinterestUrl: 'https://www.pinterest.com/omoo.parfums/',
+    facebookHandle: 'OMOO Parfums',
+    facebookUrl: 'https://www.facebook.com/omoo.parfums',
+    threadsHandle: '@omoo.parfums',
+    threadsUrl: 'https://www.threads.net/@omoo.parfums',
     footerHeadline: 'Perfume made in small batches.\nDiracik perlahan di Jakarta, dari material pilihan.',
     footerEmailNote: 'Kami membalas dalam 1-2 hari kerja.',
     footerSocialHeading: 'Kabar terbaru dan catatan aroma OMOO.',
@@ -89,7 +113,12 @@ export const SettingsTab: React.FC = () => {
       try {
         const res = await api.getSettings();
         if (res.success && res.data) {
-          setForm((prev) => ({ ...prev, ...res.data }));
+          setForm((prev: any) => ({
+            ...prev,
+            ...res.data,
+            adminContacts: resolveAdminContacts(res.data),
+            socials: resolveSocialChannels(res.data),
+          }));
         }
       } catch (err: any) {
         console.error('Failed to load settings:', err);
@@ -101,12 +130,141 @@ export const SettingsTab: React.FC = () => {
     fetchSettings();
   }, []);
 
-  const handleChange = (key: string, value: string) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
+  const handleChange = (key: string, value: any) => {
+    setForm((prev: any) => ({ ...prev, [key]: value }));
+  };
+
+  const handleAddAdminContact = () => {
+    setForm((prev: any) => {
+      const current: AdminContact[] = Array.isArray(prev.adminContacts) ? prev.adminContacts : [];
+      return {
+        ...prev,
+        adminContacts: [
+          ...current,
+          {
+            id: `admin-wa-${Date.now()}`,
+            label: `Admin ${current.length + 1}`,
+            number: '',
+            display: '',
+            isPrimary: current.length === 0,
+          },
+        ],
+      };
+    });
+  };
+
+  const handleUpdateAdminContact = (idx: number, field: keyof AdminContact, value: any) => {
+    setForm((prev: any) => {
+      const current: AdminContact[] = [...(prev.adminContacts || [])];
+      if (!current[idx]) return prev;
+      const updated = { ...current[idx], [field]: value };
+      if (field === 'number') {
+        const prevAuto = formatWaDisplay(current[idx].number);
+        if (!current[idx].display || current[idx].display === prevAuto) {
+          updated.display = formatWaDisplay(String(value));
+        }
+      }
+      current[idx] = updated;
+      const primary = current.find((c) => c.isPrimary) || current[0];
+      return {
+        ...prev,
+        adminContacts: current,
+        whatsappNumber: normalizeWaDigits(primary?.number) || prev.whatsappNumber,
+        whatsappDisplay: primary?.display || formatWaDisplay(primary?.number) || prev.whatsappDisplay,
+      };
+    });
+  };
+
+  const handleSetPrimaryContact = (idx: number) => {
+    setForm((prev: any) => {
+      const current: AdminContact[] = (prev.adminContacts || []).map((c: AdminContact, i: number) => ({
+        ...c,
+        isPrimary: i === idx,
+      }));
+      const primary = current[idx];
+      return {
+        ...prev,
+        adminContacts: current,
+        whatsappNumber: normalizeWaDigits(primary?.number) || prev.whatsappNumber,
+        whatsappDisplay: primary?.display || formatWaDisplay(primary?.number) || prev.whatsappDisplay,
+      };
+    });
+  };
+
+  const handleRemoveAdminContact = (idx: number) => {
+    setForm((prev: any) => {
+      const current: AdminContact[] = prev.adminContacts || [];
+      if (current.length <= 1) {
+        toast.error('Minimal harus terdapat 1 nomor WhatsApp Admin.');
+        return prev;
+      }
+      const next = current.filter((_: any, i: number) => i !== idx);
+      if (!next.some((c) => c.isPrimary) && next.length > 0) {
+        next[0] = { ...next[0], isPrimary: true };
+      }
+      const primary = next.find((c) => c.isPrimary) || next[0];
+      return {
+        ...prev,
+        adminContacts: next,
+        whatsappNumber: normalizeWaDigits(primary?.number) || prev.whatsappNumber,
+        whatsappDisplay: primary?.display || formatWaDisplay(primary?.number) || prev.whatsappDisplay,
+      };
+    });
+  };
+
+  const handleAddSocial = () => {
+    setForm((prev: any) => ({
+      ...prev,
+      socials: [
+        ...(prev.socials || []),
+        {
+          id: `social-${Date.now()}`,
+          platform: 'Instagram',
+          handle: '@omoo.parfums',
+          url: '',
+        },
+      ],
+    }));
+  };
+
+  const handleUpdateSocial = (idx: number, field: keyof SocialChannel, value: string) => {
+    setForm((prev: any) => {
+      const next = [...(prev.socials || [])];
+      if (!next[idx]) return prev;
+      next[idx] = { ...next[idx], [field]: value };
+      return { ...prev, socials: next };
+    });
+  };
+
+  const handleRemoveSocial = (idx: number) => {
+    setForm((prev: any) => ({
+      ...prev,
+      socials: (prev.socials || []).filter((_: any, i: number) => i !== idx),
+    }));
+  };
+
+  const handleUploadQrisFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingQris(true);
+    try {
+      const res = await api.uploadFile(file, 'qris');
+      if (res?.success && res.url) {
+        setForm((prev: any) => ({ ...prev, qrisImageUrl: res.url }));
+        toast.success('Gambar QRIS berhasil diunggah! Jangan lupa klik Simpan Pengaturan.');
+      } else {
+        toast.error(res?.message || 'Gagal mengunggah foto QRIS.');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengunggah foto QRIS.');
+    } finally {
+      setIsUploadingQris(false);
+      e.target.value = '';
+    }
   };
 
   const handleGoogleMapsUrlChange = (rawValue: string) => {
-    setForm((prev) => ({ ...prev, googleMapsUrl: rawValue }));
+    setForm((prev: any) => ({ ...prev, googleMapsUrl: rawValue }));
 
     if (resolveTimeoutRef.current) {
       clearTimeout(resolveTimeoutRef.current);
@@ -123,7 +281,7 @@ export const SettingsTab: React.FC = () => {
     const directCoords = extractCoordsFromMapsText(trimmed);
     if (directCoords) {
       setIsResolvingMap(false);
-      setForm((prev) => ({
+      setForm((prev: any) => ({
         ...prev,
         googleMapsUrl: rawValue,
         mapLat: directCoords.lat,
@@ -140,7 +298,7 @@ export const SettingsTab: React.FC = () => {
         try {
           const res = await api.resolveMapsLink(trimmed);
           if (res.success && res.data?.lat != null && res.data?.lng != null) {
-            setForm((prev) => ({
+            setForm((prev: any) => ({
               ...prev,
               mapLat: res.data.lat,
               mapLng: res.data.lng,
@@ -162,9 +320,26 @@ export const SettingsTab: React.FC = () => {
     e.preventDefault();
     setIsSaving(true);
     try {
-      const res = await api.updateSettings(form);
+      const normalizedContacts = resolveAdminContacts(form);
+      const primary = normalizedContacts.find((c) => c.isPrimary) || normalizedContacts[0];
+      const payload = {
+        ...form,
+        adminContacts: normalizedContacts,
+        whatsappNumber: primary?.number || normalizeWaDigits(form.whatsappNumber) || '6281200000000',
+        whatsappDisplay: primary?.display || formatWaDisplay(primary?.number) || form.whatsappDisplay,
+        socials: Array.isArray(form.socials) ? form.socials : [],
+      };
+      const res = await api.updateSettings(payload);
       if (res.success) {
-        toast.success('Pengaturan toko, kontak, dan footer berhasil diperbarui!');
+        if (res.data) {
+          setForm((prev: any) => ({
+            ...prev,
+            ...res.data,
+            adminContacts: resolveAdminContacts(res.data),
+            socials: resolveSocialChannels(res.data),
+          }));
+        }
+        toast.success('Pengaturan toko, kontak, QRIS, dan media sosial berhasil diperbarui!');
       } else {
         toast.error(res.message || 'Gagal menyimpan pengaturan');
       }
@@ -192,10 +367,10 @@ export const SettingsTab: React.FC = () => {
             PENGATURAN TOKO & IDENTITAS
           </span>
           <h2 className="font-display text-3xl font-light text-ink mt-1">
-            Toko, Kontak & Media Sosial
+            Toko, Kontak, QRIS &amp; Media Sosial
           </h2>
           <p className="text-xs text-muted mt-1">
-            Data ini ditampilkan secara otomatis pada seluruh footer halaman, kontak pesanan, dan tautan sosial media web.
+            Atur kontak WhatsApp admin, saluran media sosial, QRIS pembayaran, dan status fitur membership website.
           </p>
         </div>
         <Button
@@ -209,13 +384,36 @@ export const SettingsTab: React.FC = () => {
         </Button>
       </div>
 
+      {/* SECTION 0: Toggle Fitur Membership */}
+      <MembershipStatusBanner
+        onToggled={(nextEnabled) =>
+          setForm((prev: any) => ({ ...prev, membershipEnabled: nextEnabled }))
+        }
+      />
+
       {/* SECTION 1: Kontak & WhatsApp Concierge */}
       <div className="border border-line bg-surface/20 p-6 space-y-6">
-        <div className="flex items-center gap-2.5 pb-2 border-b border-line">
-          <Phone className="w-4 h-4 text-accent" />
-          <h3 className="font-display text-lg font-light text-ink">
-            1. Kontak & WhatsApp Concierge
-          </h3>
+        <div className="flex items-center justify-between gap-4 pb-2 border-b border-line flex-wrap">
+          <div className="flex items-center gap-2.5">
+            <Phone className="w-4 h-4 text-accent" />
+            <div>
+              <h3 className="font-display text-lg font-light text-ink">
+                1. Kontak Resmi &amp; Nomor WhatsApp Admin
+              </h3>
+              <p className="text-[0.68rem] text-muted">
+                Nomor bertanda &ldquo;Utama&rdquo; digunakan untuk tombol WhatsApp melayang dan konfirmasi pesanan QRIS otomatis.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            icon={<Plus className="w-3.5 h-3.5" />}
+            onClick={handleAddAdminContact}
+          >
+            Tambah Nomor Admin
+          </Button>
         </div>
 
         <div className="grid gap-5 md:grid-cols-2">
@@ -241,32 +439,76 @@ export const SettingsTab: React.FC = () => {
               placeholder="+62 21 555 0192"
             />
           </div>
+        </div>
 
-          <div>
-            <label className="text-[0.65rem] uppercase font-semibold tracking-wider text-muted block mb-1.5">
-              Nomor WhatsApp Concierge (Format Angka Internasional)
-            </label>
-            <Input
-              value={form.whatsappNumber}
-              onChange={(e) => handleChange('whatsappNumber', e.target.value)}
-              placeholder="6281200000000"
-              required
-            />
-            <span className="text-[0.62rem] text-muted block mt-1">
-              Digunakan untuk tautan klik langsung wa.me
-            </span>
-          </div>
+        <div className="space-y-3 pt-2 border-t border-line/60">
+          <span className="text-[0.65rem] uppercase font-semibold tracking-wider text-muted block">
+            Daftar Nomor WhatsApp Admin ({(form.adminContacts || []).length})
+          </span>
 
-          <div>
-            <label className="text-[0.65rem] uppercase font-semibold tracking-wider text-muted block mb-1.5">
-              Teks Tampilan WhatsApp
-            </label>
-            <Input
-              value={form.whatsappDisplay}
-              onChange={(e) => handleChange('whatsappDisplay', e.target.value)}
-              placeholder="+62 812 0000 0000"
-            />
-          </div>
+          {(form.adminContacts || []).map((contact: AdminContact, idx: number) => (
+            <div
+              key={contact.id || idx}
+              className={`p-4 border space-y-3 ${
+                contact.isPrimary ? 'border-accent/60 bg-accent/5' : 'border-line bg-bg/50'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <span className="text-[0.62rem] font-mono uppercase text-muted">
+                    Admin #{idx + 1}
+                  </span>
+                  {contact.isPrimary ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[0.58rem] uppercase font-bold tracking-wider bg-accent text-bg">
+                      <Star className="w-3 h-3" />
+                      Nomor Utama
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleSetPrimaryContact(idx)}
+                      className="px-2 py-0.5 text-[0.58rem] uppercase font-semibold tracking-wider border border-line hover:border-accent text-muted hover:text-ink cursor-pointer"
+                    >
+                      Jadikan Utama
+                    </button>
+                  )}
+                </div>
+
+                {(form.adminContacts || []).length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveAdminContact(idx)}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[0.62rem] uppercase tracking-wider text-red-600 hover:bg-red-500/10 border border-transparent hover:border-red-500/40 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Hapus</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-3">
+                <Input
+                  label="Label / Nama Admin"
+                  value={contact.label}
+                  onChange={(e) => handleUpdateAdminContact(idx, 'label', e.target.value)}
+                  placeholder="Contoh: Admin Order / Jakarta"
+                />
+                <Input
+                  label="Nomor WhatsApp (628xxx)"
+                  value={contact.number}
+                  onChange={(e) => handleUpdateAdminContact(idx, 'number', e.target.value)}
+                  placeholder="6281200000000"
+                  required
+                />
+                <Input
+                  label="Teks Tampilan"
+                  value={contact.display}
+                  onChange={(e) => handleUpdateAdminContact(idx, 'display', e.target.value)}
+                  placeholder="+62 812 0000 0000"
+                />
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -360,7 +602,7 @@ export const SettingsTab: React.FC = () => {
               step={1000}
               value={form.shippingFee}
               onChange={(e) =>
-                setForm((prev) => ({ ...prev, shippingFee: Math.max(0, Number(e.target.value) || 0) }))
+                setForm((prev: any) => ({ ...prev, shippingFee: Math.max(0, Number(e.target.value) || 0) }))
               }
               placeholder="25000"
               helperText="Gratis otomatis bagi member yang memenuhi syarat Collector VIP."
@@ -390,7 +632,7 @@ export const SettingsTab: React.FC = () => {
                   lng: Number(form.mapLng) || 106.8073,
                 }}
                 onChange={(lat, lng) =>
-                  setForm((prev) => ({ ...prev, mapLat: lat, mapLng: lng }))
+                  setForm((prev: any) => ({ ...prev, mapLat: lat, mapLng: lng }))
                 }
                 className="h-64 w-full"
               />
@@ -406,7 +648,7 @@ export const SettingsTab: React.FC = () => {
                   step="any"
                   value={form.mapLat}
                   onChange={(e) =>
-                    setForm((prev) => ({ ...prev, mapLat: parseFloat(e.target.value) || 0 }))
+                    setForm((prev: any) => ({ ...prev, mapLat: parseFloat(e.target.value) || 0 }))
                   }
                 />
               </div>
@@ -419,7 +661,7 @@ export const SettingsTab: React.FC = () => {
                   step="any"
                   value={form.mapLng}
                   onChange={(e) =>
-                    setForm((prev) => ({ ...prev, mapLng: parseFloat(e.target.value) || 0 }))
+                    setForm((prev: any) => ({ ...prev, mapLng: parseFloat(e.target.value) || 0 }))
                   }
                 />
               </div>
@@ -447,90 +689,217 @@ export const SettingsTab: React.FC = () => {
         </div>
       </div>
 
-      {/* SECTION 3: Akun Media Sosial */}
+      {/* SECTION 3: Akun Media Sosial Fleksibel */}
       <div className="border border-line bg-surface/20 p-6 space-y-6">
-        <div className="flex items-center gap-2.5 pb-2 border-b border-line">
-          <Share2 className="w-4 h-4 text-accent" />
-          <h3 className="font-display text-lg font-light text-ink">
-            3. Akun Media Sosial OMOO
-          </h3>
+        <div className="flex items-center justify-between gap-4 pb-2 border-b border-line flex-wrap">
+          <div className="flex items-center gap-2.5">
+            <Share2 className="w-4 h-4 text-accent" />
+            <div>
+              <h3 className="font-display text-lg font-light text-ink">
+                3. Akun Media Sosial OMOO
+              </h3>
+              <p className="text-[0.68rem] text-muted">
+                Default: Instagram, Facebook, dan Threads. Klik Tambah untuk menambahkan kanal sosial atau toko online lain.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            icon={<Plus className="w-3.5 h-3.5" />}
+            onClick={handleAddSocial}
+          >
+            Tambah Media Sosial
+          </Button>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
+        {(form.socials || []).length === 0 ? (
+          <div className="border border-dashed border-line p-6 text-center text-xs text-muted">
+            Belum ada akun media sosial. Klik &ldquo;Tambah Media Sosial&rdquo; untuk menambahkan.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {(form.socials || []).map((social: SocialChannel, idx: number) => {
+              const presetOptions = ['Instagram', 'Facebook', 'Threads', 'TikTok', 'YouTube', 'X / Twitter', 'Shopee', 'Tokopedia', 'Website'];
+              const isPreset = presetOptions.includes(social.platform);
+
+              return (
+                <div key={social.id || idx} className="p-4 border border-line bg-bg/50 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[0.62rem] uppercase tracking-wider font-mono text-muted">
+                      Kanal #{idx + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSocial(idx)}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[0.62rem] uppercase tracking-wider text-red-600 hover:bg-red-500/10 border border-transparent hover:border-red-500/40 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Hapus</span>
+                    </button>
+                  </div>
+
+                  <div className="grid gap-3 md:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <label className="text-[0.65rem] uppercase font-semibold tracking-wider text-muted block">
+                        Platform
+                      </label>
+                      <select
+                        value={isPreset ? social.platform : '__custom__'}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          handleUpdateSocial(
+                            idx,
+                            'platform',
+                            v === '__custom__' ? '' : v
+                          );
+                        }}
+                        className="w-full bg-surface border border-line px-3 py-2 text-xs text-ink focus:border-accent outline-none"
+                      >
+                        {presetOptions.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                        <option value="__custom__">Platform Kustom Lainnya...</option>
+                      </select>
+                      {!isPreset && (
+                        <Input
+                          value={social.platform}
+                          onChange={(e) => handleUpdateSocial(idx, 'platform', e.target.value)}
+                          placeholder="Nama platform (mis. Lemon8)"
+                        />
+                      )}
+                    </div>
+
+                    <Input
+                      label="Username / Nama Tampil"
+                      value={social.handle}
+                      onChange={(e) => handleUpdateSocial(idx, 'handle', e.target.value)}
+                      placeholder="@omoo.parfums"
+                    />
+
+                    <Input
+                      label="URL Profil Lengkap"
+                      value={social.url}
+                      onChange={(e) => handleUpdateSocial(idx, 'url', e.target.value)}
+                      placeholder="https://..."
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* SECTION 4: Pengaturan Foto QRIS Pembayaran */}
+      <div className="border border-line bg-surface/20 p-6 space-y-6">
+        <div className="flex items-center gap-2.5 pb-2 border-b border-line">
+          <QrCode className="w-4 h-4 text-accent" />
           <div>
-            <label className="text-[0.65rem] uppercase font-semibold tracking-wider text-muted block mb-1.5">
-              Instagram Handle
-            </label>
-            <Input
-              value={form.instagramHandle}
-              onChange={(e) => handleChange('instagramHandle', e.target.value)}
-              placeholder="@omoo.parfums"
-            />
+            <h3 className="font-display text-lg font-light text-ink">
+              4. Pengaturan QRIS Pembayaran
+            </h3>
+            <p className="text-[0.68rem] text-muted">
+              Unggah foto/gambar QRIS asli toko Anda. Gambar ini akan ditampilkan di halaman checkout pembeli. Jika kosong, sistem otomatis membuat QR dummy.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-12 items-start">
+          <div className="md:col-span-5 space-y-3">
+            <div className="border border-line bg-white p-4 flex flex-col items-center justify-center min-h-[240px]">
+              {form.qrisImageUrl ? (
+                <img
+                  src={form.qrisImageUrl}
+                  alt="Preview QRIS Toko OMOO"
+                  className="max-h-56 w-auto object-contain"
+                />
+              ) : (
+                <div className="text-center text-neutral-500 space-y-2 py-8">
+                  <QrCode className="w-12 h-12 mx-auto opacity-40" />
+                  <p className="text-xs font-medium">Belum ada foto QRIS kustom</p>
+                  <p className="text-[0.65rem] text-neutral-400">
+                    Saat ini checkout masih menggunakan generator QR dummy otomatis.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {form.qrisImageUrl && (
+              <button
+                type="button"
+                onClick={() => handleChange('qrisImageUrl', '')}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-xs uppercase tracking-wider font-semibold cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Hapus Foto QRIS Kustom</span>
+              </button>
+            )}
           </div>
 
-          <div>
-            <label className="text-[0.65rem] uppercase font-semibold tracking-wider text-muted block mb-1.5">
-              URL Profil Instagram
-            </label>
-            <Input
-              value={form.instagramUrl}
-              onChange={(e) => handleChange('instagramUrl', e.target.value)}
-              placeholder="https://www.instagram.com/omoo.parfums/"
-            />
-          </div>
+          <div className="md:col-span-7 space-y-4">
+            <div className="space-y-2">
+              <label className="text-[0.65rem] uppercase font-semibold tracking-wider text-muted block">
+                Unggah Foto / Screenshot QRIS Resmi (JPG / PNG / WEBP)
+              </label>
+              <label className="flex flex-col items-center justify-center gap-2 border border-dashed border-line hover:border-accent bg-bg/60 p-5 text-center cursor-pointer transition-colors">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleUploadQrisFile}
+                  disabled={isUploadingQris}
+                />
+                {isUploadingQris ? (
+                  <Loader2 className="w-5 h-5 text-accent animate-spin" />
+                ) : (
+                  <Upload className="w-5 h-5 text-accent" />
+                )}
+                <span className="text-xs font-medium text-ink">
+                  {isUploadingQris
+                    ? 'Memproses & mengunggah gambar QRIS...'
+                    : 'Klik untuk memilih foto QRIS dari perangkat'}
+                </span>
+                <span className="text-[0.64rem] text-muted">
+                  Pastikan kode QR terlihat jelas dan tajam agar mudah dipindai aplikasi pembayaran.
+                </span>
+              </label>
+            </div>
 
-          <div>
-            <label className="text-[0.65rem] uppercase font-semibold tracking-wider text-muted block mb-1.5">
-              TikTok Handle
-            </label>
             <Input
-              value={form.tiktokHandle}
-              onChange={(e) => handleChange('tiktokHandle', e.target.value)}
-              placeholder="@omoo.parfums"
+              label="Atau Tempel URL Gambar QRIS"
+              value={form.qrisImageUrl || ''}
+              onChange={(e) => handleChange('qrisImageUrl', e.target.value)}
+              placeholder="https://... atau data:image/webp;base64,..."
             />
-          </div>
 
-          <div>
-            <label className="text-[0.65rem] uppercase font-semibold tracking-wider text-muted block mb-1.5">
-              URL Profil TikTok
-            </label>
-            <Input
-              value={form.tiktokUrl}
-              onChange={(e) => handleChange('tiktokUrl', e.target.value)}
-              placeholder="https://www.tiktok.com/@omoo.parfums"
-            />
-          </div>
-
-          <div>
-            <label className="text-[0.65rem] uppercase font-semibold tracking-wider text-muted block mb-1.5">
-              Pinterest / Media Lain
-            </label>
-            <Input
-              value={form.pinterestHandle}
-              onChange={(e) => handleChange('pinterestHandle', e.target.value)}
-              placeholder="omoo parfums"
-            />
-          </div>
-
-          <div>
-            <label className="text-[0.65rem] uppercase font-semibold tracking-wider text-muted block mb-1.5">
-              URL Pinterest / Media Lain
-            </label>
-            <Input
-              value={form.pinterestUrl}
-              onChange={(e) => handleChange('pinterestUrl', e.target.value)}
-              placeholder="https://www.pinterest.com/omoo.parfums/"
-            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Nama Merchant QRIS"
+                value={form.qrisMerchantName || ''}
+                onChange={(e) => handleChange('qrisMerchantName', e.target.value)}
+                placeholder="OMOO INDONESIA"
+              />
+              <Input
+                label="Nomor NMID QRIS"
+                value={form.qrisNmid || ''}
+                onChange={(e) => handleChange('qrisNmid', e.target.value)}
+                placeholder="ID102026OMOO01"
+              />
+            </div>
           </div>
         </div>
       </div>
 
-      {/* SECTION 4: Teks Footer & Hak Cipta */}
+      {/* SECTION 5: Teks Footer & Hak Cipta */}
       <div className="border border-line bg-surface/20 p-6 space-y-6">
         <div className="flex items-center gap-2.5 pb-2 border-b border-line">
           <Globe className="w-4 h-4 text-accent" />
           <h3 className="font-display text-lg font-light text-ink">
-            4. Teks Editorial Footer & Kebijakan
+            5. Teks Editorial Footer &amp; Kebijakan
           </h3>
         </div>
 

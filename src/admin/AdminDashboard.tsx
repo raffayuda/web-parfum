@@ -19,6 +19,12 @@ import { Button } from '../components/ui/react/Button';
 import { Input } from '../components/ui/react/Input';
 import { ForgotPasswordPanel } from '../components/auth/ForgotPasswordPanel';
 import {
+  getFirstPermittedAdminTab,
+  hasAdminPermission,
+  isAnyAdminRole,
+  isSuperAdminRole,
+} from '../lib/adminPermissions';
+import {
   LayoutDashboard,
   Sparkles,
   ShoppingBag,
@@ -57,7 +63,7 @@ const AdminDashboardInner: React.FC = () => {
         const cachedUser = localStorage.getItem('omoo_customer_user');
         if (cachedUser) {
           const parsed = JSON.parse(cachedUser);
-          if (parsed?.role === 'ADMIN') {
+          if (isAnyAdminRole(parsed?.role)) {
             setAdminUser(parsed);
             setIsAuthenticated(true);
           }
@@ -66,12 +72,12 @@ const AdminDashboardInner: React.FC = () => {
 
       try {
         const res = await api.getMe();
-        if (res?.success && res.user?.role === 'ADMIN') {
+        if (res?.success && isAnyAdminRole(res.user?.role)) {
           setAdminUser(res.user);
           setIsAuthenticated(true);
           localStorage.setItem('omoo_admin_session', 'active');
           localStorage.setItem('omoo_customer_user', JSON.stringify(res.user));
-        } else if (res && res.user && res.user.role !== 'ADMIN') {
+        } else if (res && res.user && !isAnyAdminRole(res.user.role)) {
           setIsAuthenticated(false);
           localStorage.removeItem('omoo_admin_session');
         }
@@ -167,14 +173,23 @@ const AdminDashboardInner: React.FC = () => {
         throw new Error(data?.message || rawText || 'Email atau password administrator tidak sesuai.');
       }
 
-      if (data?.user?.role !== 'ADMIN') {
+      if (!isAnyAdminRole(data?.user?.role)) {
         throw new Error('Akun ini tidak memiliki akses administrator.');
       }
 
+      // Fetch full user profile including adminPermissions for Store Admin
+      let fullUser = data.user;
+      try {
+        const meRes = await api.getMe();
+        if (meRes?.success && meRes.user) {
+          fullUser = meRes.user;
+        }
+      } catch {}
+
       localStorage.setItem('omoo_admin_session', 'active');
-      localStorage.setItem('omoo_customer_user', JSON.stringify(data.user));
+      localStorage.setItem('omoo_customer_user', JSON.stringify(fullUser));
       window.dispatchEvent(new Event('omoo:auth-changed'));
-      setAdminUser(data.user);
+      setAdminUser(fullUser);
       setIsAuthenticated(true);
     } catch (err: any) {
       setLoginError(err.message || 'Gagal masuk. Periksa kembali email dan password Anda.');
@@ -236,9 +251,34 @@ const AdminDashboardInner: React.FC = () => {
     },
   ];
 
+  const visibleNavigationGroups = navigationGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => hasAdminPermission(adminUser, item.id)),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  const effectivePermissionForTab = activeTab === 'manual-order' ? 'orders' : activeTab;
+  const isCurrentTabPermitted =
+    isSuperAdminRole(adminUser?.role) ||
+    hasAdminPermission(adminUser, effectivePermissionForTab);
+  const firstPermittedTab = getFirstPermittedAdminTab(adminUser);
+
+  useEffect(() => {
+    if (!isAuthenticated || !adminUser) return;
+    if (!isCurrentTabPermitted && firstPermittedTab && firstPermittedTab !== activeTab) {
+      setActiveTab(firstPermittedTab);
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', firstPermittedTab);
+        window.history.replaceState(null, '', url.toString());
+      }
+    }
+  }, [isAuthenticated, adminUser, isCurrentTabPermitted, firstPermittedTab, activeTab]);
+
   const currentTabLabel =
     navigationGroups.flatMap((g) => g.items).find((i) => i.id === activeTab)?.label ||
-    'Dashboard';
+    (activeTab === 'manual-order' ? 'Buat Pesanan Manual' : 'Dashboard');
 
   if (isCheckingAuth && !isAuthenticated) {
     return (
@@ -391,7 +431,7 @@ const AdminDashboardInner: React.FC = () => {
                 className="h-5 w-auto object-contain hidden dark:block"
               />
               <span className="px-2 py-0.5 text-[0.58rem] uppercase font-semibold bg-ink text-bg tracking-[0.1em]">
-                ADMIN
+                {isSuperAdminRole(adminUser?.role) ? 'SUPER ADMIN' : 'ADMIN TOKO'}
               </span>
             </div>
             <button
@@ -403,7 +443,7 @@ const AdminDashboardInner: React.FC = () => {
           </div>
 
           <nav className="p-4 space-y-6 overflow-y-auto max-h-[calc(100vh-140px)]">
-            {navigationGroups.map((group, gIdx) => (
+            {visibleNavigationGroups.map((group, gIdx) => (
               <div key={gIdx} className="space-y-1.5">
                 <span className="text-[0.6rem] uppercase tracking-[0.16em] font-semibold text-muted/70 px-3 block">
                   {group.group}
@@ -443,7 +483,9 @@ const AdminDashboardInner: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-ink truncate">{adminName}</p>
-                <p className="text-[0.62rem] text-accent tracking-wide uppercase">Store Manager</p>
+                <p className="text-[0.62rem] text-accent tracking-wide uppercase">
+                  {isSuperAdminRole(adminUser?.role) ? 'Super Administrator' : 'Admin Toko'}
+                </p>
               </div>
             </div>
 
@@ -497,20 +539,41 @@ const AdminDashboardInner: React.FC = () => {
         </header>
 
         <main className="p-4 sm:p-8 flex-1 overflow-y-auto">
-          {activeTab === 'overview' && <OverviewTab onNavigate={handleTabChange} />}
-          {activeTab === 'catalog' && <CatalogTab />}
-          {activeTab === 'gallery' && <GalleryTab />}
-          {activeTab === 'faq' && <FaqTab />}
-          {activeTab === 'settings' && <SettingsTab />}
-          {activeTab === 'orders' && <OrdersTab />}
-          {activeTab === 'customers' && <CustomersTab />}
-          {activeTab === 'members' && <MembersTab />}
-          {activeTab === 'certificates' && <CertificatesTab />}
-          {activeTab === 'profile' && (
-            <AdminProfileTab onProfileUpdated={(u) => setAdminUser(u)} />
+          {!isCurrentTabPermitted ? (
+            <div className="max-w-lg mx-auto my-12 border border-line bg-surface/20 p-8 text-center space-y-3">
+              <ShieldCheck className="w-8 h-8 text-accent mx-auto" />
+              <h3 className="font-display text-2xl font-light text-ink">
+                Akses Menu Terbatas
+              </h3>
+              <p className="text-xs text-muted leading-relaxed">
+                {firstPermittedTab
+                  ? 'Menu ini tidak diaktifkan untuk peran Admin Toko Anda.'
+                  : 'Akun Admin Toko Anda belum memiliki akses menu dashboard. Silakan hubungi Super Admin untuk mengatur hak akses Anda.'}
+              </p>
+              {firstPermittedTab && (
+                <Button variant="primary" size="sm" onClick={() => handleTabChange(firstPermittedTab)}>
+                  Buka Menu Tersedia
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              {activeTab === 'overview' && <OverviewTab onNavigate={handleTabChange} />}
+              {activeTab === 'catalog' && <CatalogTab />}
+              {activeTab === 'gallery' && <GalleryTab />}
+              {activeTab === 'faq' && <FaqTab />}
+              {activeTab === 'settings' && <SettingsTab />}
+              {activeTab === 'orders' && <OrdersTab />}
+              {activeTab === 'customers' && <CustomersTab />}
+              {activeTab === 'members' && <MembersTab />}
+              {activeTab === 'certificates' && <CertificatesTab />}
+              {activeTab === 'profile' && (
+                <AdminProfileTab onProfileUpdated={(u) => setAdminUser(u)} />
+              )}
+              {activeTab === 'backups' && <BackupsTab />}
+              {activeTab === 'manual-order' && <ManualOrderTab />}
+            </>
           )}
-          {activeTab === 'backups' && <BackupsTab />}
-          {activeTab === 'manual-order' && <ManualOrderTab />}
         </main>
       </div>
     </div>

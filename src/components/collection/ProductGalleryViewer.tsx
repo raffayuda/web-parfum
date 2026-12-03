@@ -56,7 +56,7 @@ export const ProductGalleryViewer: React.FC<ProductGalleryViewerProps> = ({
   return (
     <div className="space-y-4">
       {/* Main Interactive Product Stage */}
-      <div className="group relative aspect-[4/5] w-full overflow-hidden border border-line bg-surface">
+      <div className="group relative aspect-[4/5] w-full overflow-hidden rounded-t-[190px] rounded-b-2xl border border-line/70 bg-surface shadow-[0_24px_60px_-30px_color-mix(in_srgb,var(--color-ink)_25%,transparent)]">
         {activeFit === 'contain' && (
           <img
             src={resolvedActiveUrl}
@@ -79,10 +79,10 @@ export const ProductGalleryViewer: React.FC<ProductGalleryViewerProps> = ({
         />
 
         {/* Subtle label & photo index badge */}
-        <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex items-center gap-2 border border-line/80 bg-bg/90 px-3 py-1.5 text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-ink backdrop-blur-sm">
+        <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-full border border-line/80 bg-bg/90 px-3.5 py-1.5 text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-ink backdrop-blur-md">
           <Images className="h-3.5 w-3.5 text-accent" />
           <span>{activeImage.label || `Foto ${currentIndex + 1}`}</span>
-          <span className="text-muted font-mono">
+          <span className="text-muted font-mono tabular-nums">
             {String(currentIndex + 1).padStart(2, '0')}/{String(safeImages.length).padStart(2, '0')}
           </span>
         </div>
@@ -94,7 +94,7 @@ export const ProductGalleryViewer: React.FC<ProductGalleryViewerProps> = ({
               type="button"
               onClick={handlePrev}
               aria-label="Foto sebelumnya"
-              className="absolute left-3 top-1/2 z-10 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center border border-line bg-bg/85 text-ink backdrop-blur-sm transition-all hover:border-accent hover:bg-bg cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
+              className="absolute left-3 top-1/2 z-10 -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-bg/85 text-ink backdrop-blur-sm transition-all hover:border-accent hover:bg-bg cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -102,7 +102,7 @@ export const ProductGalleryViewer: React.FC<ProductGalleryViewerProps> = ({
               type="button"
               onClick={handleNext}
               aria-label="Foto berikutnya"
-              className="absolute right-3 top-1/2 z-10 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center border border-line bg-bg/85 text-ink backdrop-blur-sm transition-all hover:border-accent hover:bg-bg cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
+              className="absolute right-3 top-1/2 z-10 -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-bg/85 text-ink backdrop-blur-sm transition-all hover:border-accent hover:bg-bg cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -130,7 +130,7 @@ export const ProductGalleryViewer: React.FC<ProductGalleryViewerProps> = ({
                   onClick={() => setActiveIndex(idx)}
                   aria-label={`Tampilkan ${img.label || `foto ${idx + 1}`}`}
                   aria-pressed={isSelected}
-                  className={`group/thumb flex flex-col overflow-hidden border text-left transition-all cursor-pointer ${
+                  className={`group/thumb flex flex-col overflow-hidden rounded-xl border text-left transition-all cursor-pointer ${
                     isSelected
                       ? 'border-ink bg-surface/60 ring-1 ring-accent'
                       : 'border-line bg-surface/20 opacity-75 hover:opacity-100 hover:border-ink/60'

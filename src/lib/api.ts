@@ -164,10 +164,11 @@ export const api = {
     category: string = 'receipts'
   ): Promise<{ success: boolean; url: string; message?: string; compressedSize?: number }> => {
     const isReceipt = category === 'receipts';
+    const isQris = category === 'qris';
     const processedFile = await compressImageFile(file, {
       allowLargeInput: !isReceipt,
-      maxDimension: isReceipt ? 1280 : 1500,
-      quality: isReceipt ? 0.78 : 0.84,
+      maxDimension: isReceipt ? 1280 : isQris ? 1600 : 1500,
+      quality: isReceipt ? 0.78 : isQris ? 0.92 : 0.84,
     });
     if (processedFile.size > 2 * 1024 * 1024) {
       throw new Error('Ukuran gambar setelah kompresi masih melebihi 2 MB. Gunakan gambar lebih kecil.');

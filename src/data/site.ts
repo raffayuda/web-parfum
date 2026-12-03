@@ -23,17 +23,17 @@ export const site = {
       href: 'https://www.instagram.com/omoo.parfums/',
     },
     {
-      label: 'TikTok',
-      handle: '@omoo.parfums',
-      href: 'https://www.tiktok.com/@omoo.parfums',
+      label: 'Facebook',
+      handle: 'OMOO Parfums',
+      href: 'https://www.facebook.com/omoo.parfums',
     },
     {
-      label: 'Pinterest',
-      handle: 'omoo parfums',
-      href: 'https://www.pinterest.com/omoo.parfums/',
+      label: 'Threads',
+      handle: '@omoo.parfums',
+      href: 'https://www.threads.net/@omoo.parfums',
     },
   ],
 } as const;
 
-export const whatsappHref = (message: string) =>
-  `https://wa.me/${site.whatsapp.number}?text=${encodeURIComponent(message)}`;
+export const whatsappHref = (message: string, targetNumber = site.whatsapp.number) =>
+  `https://wa.me/${String(targetNumber || site.whatsapp.number).replace(/\D/g, '')}?text=${encodeURIComponent(message)}`;

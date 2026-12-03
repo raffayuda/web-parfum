@@ -25,6 +25,12 @@ import { Button } from '../../components/ui/react/Button';
 import { Input } from '../../components/ui/react/Input';
 import { ForgotPasswordPanel } from '../../components/auth/ForgotPasswordPanel';
 import { api, API_BASE } from '../../lib/api';
+import {
+  getFirstPermittedAdminTab,
+  hasAdminPermission,
+  isAnyAdminRole,
+  isSuperAdminRole,
+} from '../../lib/adminPermissions';
 
 interface AdminLayoutProps {
   activeTab?: string;
@@ -59,7 +65,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         const cachedUser = localStorage.getItem('omoo_customer_user');
         if (cachedUser) {
           const parsed = JSON.parse(cachedUser);
-          if (parsed?.role === 'ADMIN') {
+          if (isAnyAdminRole(parsed?.role)) {
             setAdminUser(parsed);
             setIsAuthenticated(true);
           }
@@ -68,11 +74,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
       try {
         const res = await api.getMe();
-        if (res?.success && res.user?.role === 'ADMIN') {
+        if (res?.success && isAnyAdminRole(res.user?.role)) {
           setAdminUser(res.user);
           setIsAuthenticated(true);
           localStorage.setItem('omoo_admin_session', 'active');
           localStorage.setItem('omoo_customer_user', JSON.stringify(res.user));
+        } else if (res && res.user && !isAnyAdminRole(res.user.role)) {
+          setIsAuthenticated(false);
+          setAdminUser(null);
+          localStorage.removeItem('omoo_admin_session');
         }
       } catch {} finally {
         setIsCheckingAuth(false);
@@ -220,8 +230,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       } catch {}
     };
 
-    checkIncomingPayments();
-    const intervalId = setInterval(checkIncomingPayments, 15000);
+    if (hasAdminPermission(adminUser, 'orders')) {
+      checkIncomingPayments();
+    }
+    const intervalId = hasAdminPermission(adminUser, 'orders')
+      ? setInterval(checkIncomingPayments, 15000)
+      : undefined;
 
     // Ensure today's daily backup exists once per Jakarta day when an admin opens any /admin page
     try {
@@ -248,11 +262,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     const sessionKeepAliveId = setInterval(async () => {
       try {
         const res = await api.getMe();
-        if (!res?.success || res.user?.role !== 'ADMIN') {
+        if (!res?.success || !isAnyAdminRole(res.user?.role)) {
           setIsAuthenticated(false);
           setAdminUser(null);
           localStorage.removeItem('omoo_admin_session');
           localStorage.removeItem('omoo_customer_user');
+        } else {
+          setAdminUser(res.user);
+          localStorage.setItem('omoo_customer_user', JSON.stringify(res.user));
         }
       } catch {}
     }, 15 * 60 * 1000);
@@ -287,14 +304,22 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         throw new Error(data?.message || rawText || 'Email atau password administrator tidak sesuai.');
       }
 
-      if (data?.user?.role !== 'ADMIN') {
+      if (!isAnyAdminRole(data?.user?.role)) {
         throw new Error('Akun ini tidak memiliki akses administrator.');
       }
 
+      let fullUser = data.user;
+      try {
+        const meRes = await api.getMe();
+        if (meRes?.success && meRes.user) {
+          fullUser = meRes.user;
+        }
+      } catch {}
+
       localStorage.setItem('omoo_admin_session', 'active');
-      localStorage.setItem('omoo_customer_user', JSON.stringify(data.user));
+      localStorage.setItem('omoo_customer_user', JSON.stringify(fullUser));
       window.dispatchEvent(new Event('omoo:auth-changed'));
-      setAdminUser(data.user);
+      setAdminUser(fullUser);
       setIsAuthenticated(true);
     } catch (err: any) {
       setLoginError(err.message || 'Gagal masuk. Periksa kembali email dan password Anda.');
@@ -356,6 +381,17 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       ],
     },
   ];
+
+  const visibleNavigationGroups = navigationGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => hasAdminPermission(adminUser, item.id)),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  const requiredPermissionForPage = activeTab === 'customers' ? 'customers' : 'orders';
+  const isPagePermitted = hasAdminPermission(adminUser, requiredPermissionForPage);
+  const firstPermittedTab = getFirstPermittedAdminTab(adminUser);
 
   const currentTabItem = navigationGroups.flatMap((g) => g.items).find((i) => i.id === activeTab);
   const currentTabLabel = currentTabItem?.label || 'Manajemen Pesanan';
@@ -511,7 +547,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 className="h-5 w-auto object-contain hidden dark:block"
               />
               <span className="px-2 py-0.5 text-[0.58rem] uppercase font-semibold bg-ink text-bg tracking-[0.1em]">
-                ADMIN
+                {isSuperAdminRole(adminUser?.role) ? 'SUPER ADMIN' : 'ADMIN TOKO'}
               </span>
             </a>
             <button
@@ -523,7 +559,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           </div>
 
           <nav className="p-4 space-y-6 overflow-y-auto max-h-[calc(100vh-140px)]">
-            {navigationGroups.map((group, gIdx) => (
+            {visibleNavigationGroups.map((group, gIdx) => (
               <div key={gIdx} className="space-y-1.5">
                 <span className="text-[0.6rem] uppercase tracking-[0.16em] font-semibold text-muted/70 px-3 block">
                   {group.group}
@@ -565,7 +601,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-ink truncate">{adminName}</p>
-                <p className="text-[0.62rem] text-accent tracking-wide uppercase">Store Manager</p>
+                <p className="text-[0.62rem] text-accent tracking-wide uppercase">
+                  {isSuperAdminRole(adminUser?.role) ? 'Super Administrator' : 'Admin Toko'}
+                </p>
               </div>
             </div>
 
@@ -673,7 +711,25 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         </header>
 
         <main className="p-4 sm:p-8 flex-1 overflow-y-auto">
-          {children}
+          {isPagePermitted ? (
+            children
+          ) : (
+            <div className="max-w-lg mx-auto my-12 border border-line bg-surface/20 p-8 text-center space-y-3">
+              <ShieldCheck className="w-8 h-8 text-accent mx-auto" />
+              <h3 className="font-display text-2xl font-light text-ink">
+                Akses Halaman Terbatas
+              </h3>
+              <p className="text-xs text-muted leading-relaxed">
+                Akun Admin Toko Anda belum memiliki hak akses untuk membuka halaman ini.
+              </p>
+              <a
+                href={firstPermittedTab ? `/admin?tab=${firstPermittedTab}` : '/admin'}
+                className="inline-block px-4 py-2 bg-ink text-bg text-xs uppercase tracking-[0.1em] font-semibold"
+              >
+                Kembali ke Dashboard
+              </a>
+            </div>
+          )}
         </main>
       </div>
     </div>

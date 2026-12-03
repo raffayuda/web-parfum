@@ -13,44 +13,60 @@ interface Props {
 
 const { fragrance, aspect = '4 / 5', loading = 'lazy', class: className } = Astro.props;
 const cardImage = resolvePublicImageUrl((fragrance as any).bottleImage || fragrance.card || fragrance.bottle);
+const secondaryImage = resolvePublicImageUrl((fragrance as any).macroImage || fragrance.macro || cardImage);
+const hasSecondaryImage = Boolean(secondaryImage && secondaryImage !== cardImage);
 ---
 
-<div class:list={['flex flex-col gap-3', className]}>
+<article class:list={['flex h-full flex-col justify-between gap-4 rounded-2xl border border-line/70 bg-surface/35 p-4 sm:p-5 transition-all duration-500 ease-luxe hover:-translate-y-1 hover:border-accent/70 hover:bg-surface/65 hover:shadow-[0_24px_48px_-24px_color-mix(in_srgb,var(--color-ink)_18%,transparent)]', className]}>
   <a
-    class="group flex flex-col gap-5 [perspective:1100px]"
+    class="group flex flex-1 flex-col gap-4 [perspective:1100px]"
     href={`/collection/${fragrance.slug}/`}
     data-reveal
     data-tilt
   >
-    <Media
-      src={cardImage}
-      alt={fragrance.cardAlt || fragrance.name}
-      aspect={aspect}
-      widths={[360, 540, 720, 920]}
-      sizes="(max-width: 720px) 100vw, (max-width: 1080px) 50vw, 34vw"
-      priority={loading === 'eager'}
-      tiltTarget
-    />
+    {/* Arched Botanical Frame inspired by modern boutique pedestals */}
+    <div class="relative overflow-hidden rounded-t-[180px] rounded-b-xl border border-line/60 bg-bg/70" data-tilt-media>
+      <Media
+        src={cardImage}
+        alt={fragrance.cardAlt || fragrance.name}
+        aspect={aspect}
+        widths={[360, 540, 720, 920]}
+        sizes="(max-width: 720px) 100vw, (max-width: 1080px) 50vw, 25vw"
+        priority={loading === 'eager'}
+        class="transition-transform duration-700 ease-luxe group-hover:scale-[1.04]"
+      />
 
-    <div class="grid gap-1.5">
-      <div
-        class="flex items-baseline justify-between gap-4 border-t border-line pt-3 text-[0.65rem] font-medium uppercase leading-none tracking-[0.13em] text-muted"
-      >
-        <span>{fragrance.edition}</span>
-        <div class="flex items-center gap-2">
-          <span>{fragrance.family}</span>
-          {fragrance.isAvailable === false && (
-            <span class="text-[0.55rem] px-1.5 py-0.5 bg-muted/20 border border-muted/30 text-muted line-through tracking-normal">
-              Stok Habis
-            </span>
-          )}
-        </div>
+      {hasSecondaryImage && (
+        <img
+          src={secondaryImage}
+          alt={fragrance.macroAlt || `Kemasan ${fragrance.name}`}
+          loading="lazy"
+          class="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 ease-luxe group-hover:opacity-100"
+        />
+      )}
+
+      {/* Subtle Floating Edition Badge */}
+      <span class="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full border border-line/80 bg-bg/85 px-3 py-1 font-mono text-[0.58rem] font-medium uppercase tracking-[0.14em] text-ink backdrop-blur-md">
+        {fragrance.edition}
+      </span>
+
+      {fragrance.isAvailable === false && (
+        <span class="pointer-events-none absolute right-3 top-5 z-10 rounded-full border border-line bg-bg/90 px-2.5 py-1 text-[0.55rem] font-semibold uppercase tracking-wider text-muted line-through">
+          Stok Habis
+        </span>
+      )}
+    </div>
+
+    <div class="flex flex-1 flex-col gap-2 pt-1">
+      <div class="flex items-center justify-between gap-3 text-[0.62rem] font-medium uppercase tracking-[0.14em] text-accent">
+        <span class="truncate">{fragrance.family}</span>
+        <span class="text-muted whitespace-nowrap">{fragrance.volume}</span>
       </div>
 
       <h3
-        class="flex items-baseline justify-between gap-4 font-display text-[clamp(1.55rem,2.3vw,2.2rem)] font-normal leading-[1.05] tracking-[-0.01em] transition-colors duration-300 ease-luxe group-hover:text-accent"
+        class="flex items-baseline justify-between gap-3 font-display text-[clamp(1.55rem,2.2vw,2rem)] font-normal leading-[1.08] tracking-[-0.015em] transition-colors duration-300 ease-luxe group-hover:text-accent"
       >
-        {fragrance.name}
+        <span>{fragrance.name}</span>
         <span
           aria-hidden="true"
           class="flex-none font-sans text-[0.9rem] text-muted transition-all duration-300 ease-luxe group-hover:translate-x-1 group-hover:text-accent"
@@ -59,31 +75,31 @@ const cardImage = resolvePublicImageUrl((fragrance as any).bottleImage || fragra
         </span>
       </h3>
 
-      <p class="text-[0.88rem] leading-[1.5] text-muted">{fragrance.tagline}</p>
+      <p class="text-[0.86rem] leading-[1.55] text-muted line-clamp-2 flex-1">{fragrance.tagline}</p>
 
-      <div
-        class="mt-1 flex justify-between gap-4 text-[0.7rem] uppercase tracking-[0.06em] text-muted"
-      >
-        <span>{fragrance.volume} / Eau de Parfum</span>
-        <span>{priceLabel(fragrance.price)}</span>
+      <div class="mt-2 flex items-baseline justify-between gap-4 border-t border-line/70 pt-3">
+        <span class="text-[0.62rem] uppercase tracking-[0.1em] text-muted">Eau de Parfum</span>
+        <span class="font-display text-xl font-medium text-ink tabular-nums">{priceLabel(fragrance.price)}</span>
       </div>
     </div>
   </a>
 
   {fragrance.isAvailable !== false && (
-    <AddToCartButton
-      client:load
-      product={{
-        id: (fragrance as any).id,
-        slug: fragrance.slug,
-        name: fragrance.name,
-        edition: fragrance.edition,
-        volume: fragrance.volume,
-        price: Number(fragrance.price),
-        bottleImage: typeof cardImage === 'string' ? cardImage : '/images/products/emerald-lifestyle.webp',
-        isAvailable: fragrance.isAvailable,
-      }}
-      className="w-full"
-    />
+    <div class="pt-1 mt-auto">
+      <AddToCartButton
+        client:load
+        product={{
+          id: (fragrance as any).id,
+          slug: fragrance.slug,
+          name: fragrance.name,
+          edition: fragrance.edition,
+          volume: fragrance.volume,
+          price: Number(fragrance.price),
+          bottleImage: typeof cardImage === 'string' ? cardImage : '/images/products/emerald-lifestyle.webp',
+          isAvailable: fragrance.isAvailable,
+        }}
+        className="w-full"
+      />
+    </div>
   )}
-</div>
+</article>

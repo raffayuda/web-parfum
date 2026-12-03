@@ -12,6 +12,22 @@ const OrderTrackerInner: React.FC = () => {
   const [searchedOrder, setSearchedOrder] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [adminWa, setAdminWa] = useState('6281200000000');
+
+  useEffect(() => {
+    api
+      .getSettings()
+      .then((res) => {
+        const wa = res?.data?.whatsappNumber;
+        if (wa) {
+          const digits = String(wa).replace(/\D/g, '');
+          if (digits) {
+            setAdminWa(digits.startsWith('0') ? `62${digits.slice(1)}` : digits);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Helper to extract GPS coordinates from address string
   const getGpsFromAddress = (address: string) => {
@@ -61,7 +77,6 @@ const OrderTrackerInner: React.FC = () => {
     handleSearchOrder(orderNumber);
   };
 
-  const adminWa = '6281200000000';
   const waContactUrl = searchedOrder
     ? `https://wa.me/${adminWa}?text=${encodeURIComponent(
         `Halo Concierge OMOO, saya ingin menanyakan perkembangan pesanan saya #${searchedOrder.orderNumber}.`

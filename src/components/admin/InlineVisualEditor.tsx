@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api, API_BASE } from '../../lib/api';
+import { hasAdminPermission, isAnyAdminRole } from '../../lib/adminPermissions';
 import { Button } from '../ui/react/Button';
 import { Input } from '../ui/react/Input';
 import { Modal } from '../ui/react/Modal';
@@ -72,13 +73,16 @@ export const InlineVisualEditor: React.FC = () => {
     const checkAuth = () => {
       const adminSession = localStorage.getItem('omoo_admin_session');
       const cachedUser = localStorage.getItem('omoo_customer_user');
-      let userRole = '';
+      let parsedUser: any = null;
       if (cachedUser) {
         try {
-          userRole = JSON.parse(cachedUser).role;
+          parsedUser = JSON.parse(cachedUser);
         } catch {}
       }
-      const admin = adminSession === 'active' || userRole === 'ADMIN';
+      const admin =
+        parsedUser
+          ? hasAdminPermission(parsedUser, 'visual-editor')
+          : adminSession === 'active';
       setIsAdmin(admin);
 
       // Check ?edit=true parameter or persistent edit mode
@@ -97,6 +101,7 @@ export const InlineVisualEditor: React.FC = () => {
 
     checkAuth();
     window.addEventListener('storage', checkAuth);
+    window.addEventListener('omoo:auth-changed', checkAuth);
 
     const handleToggleEvent = () => {
       const active = localStorage.getItem('omoo_visual_edit_mode') === 'true';
@@ -110,6 +115,7 @@ export const InlineVisualEditor: React.FC = () => {
 
     return () => {
       window.removeEventListener('storage', checkAuth);
+      window.removeEventListener('omoo:auth-changed', checkAuth);
       window.removeEventListener('omoo:toggle-edit-mode', handleToggleEvent);
     };
   }, []);
@@ -477,9 +483,21 @@ export const InlineVisualEditor: React.FC = () => {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.message || 'Login admin gagal');
-      if (data?.user?.role !== 'ADMIN') throw new Error('Akun ini bukan akun Admin');
+      if (!isAnyAdminRole(data?.user?.role)) throw new Error('Akun ini bukan akun Admin');
 
-      localStorage.setItem('omoo_customer_user', JSON.stringify(data.user));
+      let fullUser = data.user;
+      try {
+        const meRes = await api.getMe();
+        if (meRes?.success && meRes.user) {
+          fullUser = meRes.user;
+        }
+      } catch {}
+
+      if (!hasAdminPermission(fullUser, 'visual-editor')) {
+        throw new Error('Akun Admin Toko ini tidak memiliki izin Editor Visual Halaman Live.');
+      }
+
+      localStorage.setItem('omoo_customer_user', JSON.stringify(fullUser));
       localStorage.setItem('omoo_admin_session', 'active');
       setIsAdmin(true);
       setShowLoginModal(false);

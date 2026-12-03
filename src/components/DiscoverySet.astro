@@ -5,8 +5,20 @@ import Media from './ui/Media.astro';
 import Section from './ui/Section.astro';
 import { images, alts } from '../data/images';
 import { priceLabel } from '../data/fragrances';
-import { whatsappHref } from '../data/site';
+import { prisma } from '../../server/src/db';
+import { buildWhatsappHref, getPrimaryAdminContact } from '../lib/storeSettings';
 import { AddToCartButton } from './cart/AddToCartButton';
+
+let primaryWaNumber: string | undefined;
+try {
+  const settingsPage = await prisma.page.findUnique({
+    where: { slug: 'site-settings' },
+    include: { sections: true },
+  });
+  if (settingsPage?.sections?.[0]?.contentData) {
+    primaryWaNumber = getPrimaryAdminContact(settingsPage.sections[0].contentData as any).number;
+  }
+} catch {}
 
 interface Props {
   class?: string;
@@ -27,25 +39,27 @@ const {
 } = Astro.props;
 ---
 
-<Section tone="tint" spacing="tight" class:list={['relative overflow-hidden', className]}>
-  <div
-    data-mist
-    aria-hidden="true"
-    class="pointer-events-none absolute -right-28 -top-24 h-[26rem] w-[26rem] rounded-full bg-accent-fill/30 blur-[90px]"
-  ></div>
+<Section tone="base" spacing="tight" class:list={['relative overflow-hidden', className]}>
+  <div class="relative overflow-hidden rounded-2xl border border-line/70 bg-accent-tint/70">
+    <div
+      data-mist
+      aria-hidden="true"
+      class="pointer-events-none absolute -right-28 -top-24 h-[26rem] w-[26rem] rounded-full bg-accent-fill/30 blur-[90px]"
+    ></div>
 
-  <div class="relative grid min-w-0 items-stretch lg:grid-cols-2">
-    <Media
-      src={images.discoverySet}
-      alt={alts.discoverySet}
-      aspect="4 / 3"
-      widths={[480, 720, 980]}
-      sizes="(max-width: 1024px) 100vw, 50vw"
-      parallax
-      reveal
-    />
+    <div class="relative grid min-w-0 items-stretch lg:grid-cols-2">
+      <Media
+        src={images.discoverySet}
+        alt={alts.discoverySet}
+        aspect="4 / 3"
+        widths={[480, 720, 980]}
+        sizes="(max-width: 1024px) 100vw, 50vw"
+        parallax
+        reveal
+        class="h-full"
+      />
 
-    <div class="flex min-w-0 flex-col justify-center gap-6 p-7 md:p-10 lg:p-[clamp(2rem,4vw,4.5rem)]">
+      <div class="flex min-w-0 flex-col justify-center gap-6 p-7 md:p-10 lg:p-[clamp(2rem,4vw,4.5rem)]">
       <div data-reveal>
         <Eyebrow><span data-editable-id="discovery-eyebrow">{eyebrow}</span></Eyebrow>
       </div>
@@ -79,8 +93,9 @@ const {
           className="px-6 py-4"
         />
         <Button
-          href={whatsappHref(
-            `Halo OMOO, saya ingin memesan Discovery Set (${priceLabel(price)}). Mohon info ketersediaan dan pengiriman.`
+          href={buildWhatsappHref(
+            `Halo OMOO, saya ingin memesan Discovery Set (${priceLabel(price)}). Mohon info ketersediaan dan pengiriman.`,
+            primaryWaNumber
           )}
           external
           variant="ghost"
@@ -93,5 +108,6 @@ const {
         Pemesanan dan pengiriman diatur lewat WhatsApp. Kami mengirim ke seluruh Indonesia.
       </p>
     </div>
+  </div>
   </div>
 </Section>

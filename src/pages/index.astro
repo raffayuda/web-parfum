@@ -2,23 +2,25 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Button from '../components/ui/Button.astro';
 import ArrowLink from '../components/ui/ArrowLink.astro';
-import Eyebrow from '../components/ui/Eyebrow.astro';
 import Media from '../components/ui/Media.astro';
 import Section from '../components/ui/Section.astro';
 import SectionHeader from '../components/ui/SectionHeader.astro';
 import FragranceCard from '../components/FragranceCard.astro';
 import DiscoverySet from '../components/DiscoverySet.astro';
+import { Icon } from 'astro-icon/components';
 import { GalleryGrid } from '../components/gallery/GalleryGrid';
 import { EditorialCarousel } from '../components/home/EditorialCarousel';
+import { HeroInteractive, type HeroPerfumeOption } from '../components/home/HeroInteractive';
 import { DEFAULT_EDITORIAL_SLIDES } from '../data/carousel';
-import { featured, materials, priceLabel } from '../data/fragrances';
+import { featured, priceLabel } from '../data/fragrances';
 import { getGalleryItems } from '../../server/src/utils/gallery';
 import { site } from '../data/site';
 import { images, alts, resolvePublicImageUrl } from '../data/images';
 import { prisma } from '../../server/src/db';
-import { InlineVisualEditor } from '../components/admin/InlineVisualEditor';
 
 let dbSections: any[] = [];
+let dbElements: Record<string, string> = {};
+let dbImages: Record<string, string> = {};
 let pageId: string | undefined = undefined;
 let dbPerfumes: any[] = [];
 let hiddenSections: string[] = [];
@@ -41,6 +43,8 @@ try {
     pageId = page.id;
     for (const s of page.sections) {
       const c = (s.contentData as any) || {};
+      if (c.elements) dbElements = { ...dbElements, ...c.elements };
+      if (c.images) dbImages = { ...dbImages, ...c.images };
       if (Array.isArray(c.hiddenSections)) {
         hiddenSections = [...hiddenSections, ...c.hiddenSections];
       }
@@ -51,6 +55,8 @@ try {
 } catch (e) {
   // Graceful fallback to static if db is temporarily offline
 }
+
+const getImg = (id: string, fallback: string) => dbImages[id] || fallback;
 
 // Find dynamic sections:
 const heroSec = dbSections.find((s) => s.template === 'HERO_EDITORIAL');
@@ -122,9 +128,25 @@ const enrichedFromDb = dbPerfumes.map((dbFrag) => {
 });
 
 const allActivePerfumes = enrichedFromDb.length > 0 ? enrichedFromDb : featured;
-const [lead, ...secondary] = allActivePerfumes;
-const enrichedLead = lead;
-const enrichedSecondary = secondary;
+
+const moodImageBySlug: Record<string, string> = {
+  emerald: '/images/hero/hero-emerald.webp',
+  'golden-de-brume': '/images/hero/hero-golden.webp',
+  rare: '/images/hero/hero-rare.webp',
+  'youth-lumina': '/images/hero/hero-youth.webp',
+};
+
+const heroPerfumes: HeroPerfumeOption[] = allActivePerfumes.map((p: any) => ({
+  slug: p.slug,
+  edition: p.edition,
+  name: p.name,
+  family: p.family,
+  tagline: p.tagline,
+  moodImage: moodImageBySlug[p.slug] || p.macro || p.bottle,
+  bottleImage: p.bottle,
+  priceLabel: priceLabel(p.price),
+  notesPreview: [...(p.notes?.top || []), ...(p.notes?.heart || [])].slice(0, 3).join(' · '),
+}));
 
 const displayMaterials = allActivePerfumes.map((p: any) => ({
   name: p.material?.name || p.name,
@@ -135,12 +157,6 @@ const displayMaterials = allActivePerfumes.map((p: any) => ({
   image: p.bottle,
   alt: p.bottleAlt || p.name,
 }));
-
-const leadNotes = [
-  { label: 'Top', notes: enrichedLead.notes.top },
-  { label: 'Heart', notes: enrichedLead.notes.heart },
-  { label: 'Base', notes: enrichedLead.notes.base },
-];
 
 // 3. Materials Section texts
 const materialTitle = materialSec?.title || 'Materials, satu per satu.';
@@ -284,97 +300,147 @@ const itemListSchema = {
   schemas={[orgSchema, websiteSchema, itemListSchema]}
 >
   {showHero && (
-  <section class="relative overflow-hidden pb-[clamp(3rem,6vw,5rem)] pt-[clamp(1.5rem,4vw,3rem)]" data-section-template="HERO_EDITORIAL" data-section-name="Hero Editorial">
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden">
-      <div
-        data-mist
-        class="absolute -left-40 top-0 h-[30rem] w-[30rem] rounded-full bg-accent-fill/25 blur-[90px]"
-      ></div>
-      <div
-        data-mist
-        class="absolute right-[-12%] top-[18%] h-[26rem] w-[26rem] rounded-full bg-line/50 blur-[110px]"
-      ></div>
+    <HeroInteractive
+      client:load
+      title={heroTitle}
+      subtitle={heroSubtitle}
+      ctaText={heroCtaText}
+      ctaLink={heroCtaLink}
+      secondaryText={heroSecondaryText}
+      secondaryLink={heroSecondaryLink}
+      heroBackdropUrl={getImg('hero-bottle', '/images/hero/hero-emerald.webp')}
+      perfumes={heroPerfumes}
+    />
+  )}
+
+  {showShowcase && (
+  <div data-section-template="FRAGRANCE_GRID" data-section-name="Katalog Wewangian">
+  <Section spacing="tight">
+    <SectionHeader
+      linkHref="/collection/"
+      linkLabel={showcaseSubtitle}
+      class="mb-[clamp(2rem,4vw,3.5rem)]"
+    >
+      <span data-editable-id="showcase-eyebrow">{showcaseEyebrow}</span><br /><span class="italic" data-editable-id="showcase-title">{showcaseTitle}</span>
+    </SectionHeader>
+
+    <div data-stagger class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        allActivePerfumes.map((fragrance: any, idx: number) => (
+          <FragranceCard
+            fragrance={fragrance}
+            aspect="4 / 5"
+            loading={idx < 4 ? 'eager' : 'lazy'}
+          />
+        ))
+      }
     </div>
 
-    <div class="relative mx-auto w-full max-w-page px-gutter">
-      <div class="grid items-stretch gap-10 lg:grid-cols-[7fr_5fr] lg:gap-[clamp(2rem,5vw,5rem)]">
-        <div class="flex flex-col justify-center py-[clamp(1rem,4vw,3.5rem)]">
-          <Eyebrow data-hero-fade style="--hero-delay: 0s"><span data-editable-id="hero-eyebrow">{heroEyebrow}</span></Eyebrow>
+    <div class="mt-10 border-t border-line/70 pt-6">
+      <p class="max-w-[52ch] font-display text-[clamp(1.35rem,2.1vw,1.9rem)] font-light italic leading-[1.25] text-ink/90" data-editable-id="showcase-quote">
+        {showcaseFooterQuote}
+      </p>
+    </div>
+  </Section>
+  </div>
+  )}
 
-          <h1
-            class="mt-7 font-display text-[clamp(3.35rem,7.7vw,7.75rem)] font-light leading-[0.9] tracking-[-0.022em] text-balance"
-          >
-            <span class="block overflow-hidden pb-[0.08em]">
-              <span data-hero-line style="--line-delay: 0.06s" class="block" data-editable-id="hero-title">
-                {heroTitle}
-              </span>
-            </span>
-          </h1>
+  {showQuote && (
+  <section
+    class="relative overflow-hidden border-y border-line/70 bg-bg-tint py-[clamp(4rem,8vw,6.5rem)]"
+    data-section-template="HERO_SPLIT"
+    data-section-name="Kutipan Perfumer"
+  >
+    <div class="pointer-events-none absolute inset-0" data-editable-img="quote-door">
+      <Media
+        src={getImg('quote-door', images.atelierDoor)}
+        alt={alts.atelierDoor}
+        fill
+        class="h-full w-full opacity-30 dark:opacity-45"
+        widths={[720, 1080, 1600]}
+        sizes="100vw"
+        parallax
+        reveal
+      />
+      <div class="hero-scrim-x absolute inset-0" />
+      <div class="hero-scrim-y absolute inset-0" />
+    </div>
 
-          <p
-            data-hero-fade
-            style="--hero-delay: 0.38s"
-            class="mt-7 max-w-[38ch] text-[clamp(1rem,1.25vw,1.15rem)] leading-[1.65] text-muted"
-            data-editable-id="hero-subtitle"
-          >
-            {heroSubtitle}
+    <div class="relative z-10 mx-auto w-full max-w-page px-gutter">
+      <div class="grid items-end gap-8 lg:grid-cols-12">
+        <blockquote class="lg:col-span-8" data-reveal>
+          <p class="font-display text-[clamp(2rem,4vw,3.75rem)] font-light leading-[1.1] tracking-[-0.015em] text-ink pb-1">
+            &ldquo;<span data-editable-id="quote-text" class="italic">{quoteText}</span>&rdquo;
           </p>
-
-          <div
-            data-hero-fade
-            style="--hero-delay: 0.48s"
-            class="mt-9 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-8"
-          >
-            <Button href={heroCtaLink} class="w-full sm:w-auto"><span data-editable-id="hero-cta">{heroCtaText}</span></Button>
-            <ArrowLink href={heroSecondaryLink}><span data-editable-id="hero-secondary">{heroSecondaryText}</span></ArrowLink>
-          </div>
-        </div>
-
-        <div class="relative" data-editable-img="hero-bottle">
-          <div class="relative z-10" data-parallax>
-            <span
-              aria-hidden="true"
-              class="pointer-events-none absolute -left-4 -top-4 bottom-8 right-8 border border-line/70"
-            ></span>
-
-            <a
-              href="/collection/"
-              data-hero-media
-              class="group relative z-10 block overflow-hidden"
-              aria-label="View the OMOO collection"
-            >
-              <Media
-                src="/images/products/trio-editorial.webp"
-                alt="Koleksi OMOO Eau de Parfum 30 ml — Golden de Brume, Rare, dan Emerald"
-                aspect="4 / 5"
-                widths={[420, 600, 686]}
-                sizes="(max-width: 1024px) 100vw, 42vw"
-                priority
-                quality={86}
-                parallax
-              />
-            </a>
-
-            <div
-              data-float
-              data-editable-img="hero-macro"
-              class="absolute -bottom-6 -left-4 z-20 w-24 rotate-[-3deg] border-[6px] border-bg bg-bg shadow-[0_24px_60px_rgba(0,0,0,0.22)] sm:w-32 lg:w-40"
-            >
-              <div data-float-loop>
-                <Media
-                  src="/images/products/emerald-box.webp"
-                  alt="Kemasan box OMOO Emerald Eau de Parfum 30 ml"
-                  aspect="4 / 5"
-                  widths={[160, 240, 360]}
-                  sizes="(max-width: 640px) 96px, 160px"
-                />
-              </div>
-            </div>
-          </div>
+        </blockquote>
+        <div class="flex flex-col items-start gap-5 lg:col-span-4 lg:items-end lg:text-right">
+          <p class="text-[0.68rem] font-medium uppercase leading-[1.6] tracking-[0.14em] text-muted">
+            <span data-editable-id="quote-author" class="text-accent font-semibold">{quoteAuthor}</span><br />
+            <span data-editable-id="quote-role">{quoteRole}</span>
+          </p>
+          <Button href={quoteCtaLink}>
+            <span data-editable-id="quote-cta">{quoteCtaText}</span>
+          </Button>
         </div>
       </div>
     </div>
   </section>
+  )}
+
+  {showHalal && (
+  <div data-section-template="HALAL_BPOM_BADGE" data-section-name="Sertifikasi BPOM & Halal">
+    <Section tone="base" spacing="tight">
+      <div class="rounded-2xl border border-line/70 bg-bg-tint/85 overflow-hidden">
+        {/* 4-Pillar Horizontal Trust Bar */}
+        <div class="grid grid-cols-1 divide-y divide-line/70 sm:grid-cols-2 sm:divide-y-0 sm:gap-px sm:bg-line/70 lg:grid-cols-4">
+          {[
+            { icon: 'ph:flask', title: 'Small Batch Jakarta', desc: 'Diracik teliti dalam jumlah terbatas' },
+            { icon: 'ph:seal-check', title: 'Terdaftar BPOM & Halal', desc: 'Aman, teruji & tersertifikasi resmi' },
+            { icon: 'ph:clock', title: 'Maceration 6 Minggu', desc: 'Aroma menyatu halus & tahan lama' },
+            { icon: 'ph:shield-check', title: 'Kemasan Aman & Asuransi', desc: 'Pengiriman terlindungi se-Indonesia' },
+          ].map((pillar) => (
+            <div class="flex items-start gap-3.5 bg-bg-tint p-6">
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-accent">
+                <Icon name={pillar.icon} size={19} aria-hidden="true" />
+              </div>
+              <div class="space-y-1">
+                <h3 class="text-xs font-semibold uppercase tracking-[0.1em] text-ink">
+                  {pillar.title}
+                </h3>
+                <p class="text-[0.76rem] leading-relaxed text-muted">{pillar.desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Interactive Certificate Verification Strip */}
+        <div class="grid items-center gap-6 border-t border-line/70 bg-surface/55 p-6 sm:p-8 lg:grid-cols-12">
+          <div class="lg:col-span-8 space-y-2">
+            <p class="text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-accent" data-editable-id="halal-eyebrow">
+              {halalEyebrow}
+            </p>
+            <h2
+              data-reveal-title
+              class="max-w-[18ch] pb-1 font-display text-[clamp(1.9rem,3.2vw,3rem)] font-light leading-[1.04] tracking-[-0.02em]"
+            >
+              <span data-editable-id="halal-title">{halalTitle}</span>
+            </h2>
+            <p class="max-w-[54ch] text-[0.9rem] leading-[1.65] text-muted" data-editable-id="halal-subtitle">
+              {halalSubtitle}
+            </p>
+          </div>
+          <div class="flex flex-col items-start gap-3 lg:col-span-4 lg:items-end">
+            <Button href={`/verify/${halalCode}/`} class="w-full sm:w-auto">
+              <span data-editable-id="halal-cta">{halalCtaText}</span>
+            </Button>
+            <span class="text-[0.65rem] text-muted uppercase tracking-[0.08em]" data-editable-id="halal-notice">
+              {halalNotice}
+            </span>
+          </div>
+        </div>
+      </div>
+    </Section>
+  </div>
   )}
 
   {showCarousel && (
@@ -389,271 +455,148 @@ const itemListSchema = {
     </div>
   )}
 
-  {showShowcase && (
-  <div data-section-template="FRAGRANCE_GRID" data-section-name="Katalog Wewangian">
-  <Section>
-    <SectionHeader
-      linkHref="/collection/"
-      linkLabel={showcaseSubtitle}
-      class="mb-[clamp(2.5rem,5vw,4.5rem)]"
-    >
-      <span data-editable-id="showcase-eyebrow">{showcaseEyebrow}</span><br /><span class="italic" data-editable-id="showcase-title">{showcaseTitle}</span>
-    </SectionHeader>
-
-    <div class="grid gap-12 lg:grid-cols-12 lg:items-center lg:gap-gutter">
-      <a
-        href={`/collection/${enrichedLead.slug}/`}
-        class="group relative block [perspective:1200px] lg:col-span-6"
-        data-tilt
+  {(showMaterials || showQuiz) && (
+  <Section tone="surface" spacing="tight" class="relative overflow-hidden border-y border-line/70">
+    <div class="grid gap-10 lg:grid-cols-12 lg:items-stretch">
+      {showMaterials && (
+      <div
+        id="materials"
+        aria-labelledby="materials-heading"
+        data-section-template="MATERIAL_STORY"
+        data-section-name="Eksplorasi Material Asal"
+        class:list={[
+          'flex flex-col justify-between gap-8 rounded-2xl border border-line/70 bg-bg/80 p-6 sm:p-8',
+          showQuiz ? 'lg:col-span-7' : 'lg:col-span-12',
+        ]}
       >
-        <Media
-          src={enrichedLead.bottle}
-          alt={enrichedLead.bottleAlt}
-          aspect="4 / 5"
-          widths={[420, 620, 840, 1040]}
-          sizes="(max-width: 1024px) 100vw, 48vw"
-          tiltTarget
-          reveal
-          quality={85}
-        />
-
-        <div
-          class="absolute -bottom-6 -right-4 z-10 hidden w-32 border-[6px] border-bg bg-bg shadow-[0_24px_60px_rgba(0,0,0,0.18)] sm:block lg:w-40"
-        >
-          <Media
-            src={enrichedLead.macro}
-            alt={enrichedLead.macroAlt}
-            aspect="1 / 1"
-            widths={[160, 240, 360]}
-            sizes="160px"
-          />
+        <div class="space-y-3 max-w-[46ch]">
+          <h2
+            id="materials-heading"
+            data-reveal-title
+            class="pb-1 font-display text-[clamp(2.1rem,3.6vw,3.3rem)] font-light leading-[1.02] tracking-[-0.02em]"
+          >
+            <span data-editable-id="material-title">{materialTitle}</span>
+          </h2>
+          <p class="text-[0.9rem] leading-[1.65] text-muted" data-editable-id="material-subtitle">
+            {materialSubtitle}
+          </p>
         </div>
-      </a>
 
-      <div class="lg:col-span-5 lg:col-start-8">
-        <div class="relative">
-          <span
-            aria-hidden="true"
-            class="pointer-events-none absolute -top-20 right-0 hidden select-none font-display text-[clamp(8rem,13vw,13rem)] font-light leading-[0.7] text-transparent [-webkit-text-stroke:1px_var(--color-line)] lg:block"
-          >
-            {enrichedLead.edition.split('-')[1]}
-          </span>
+        <div class="grid gap-8 md:grid-cols-12 md:items-center">
+          <div class="hidden md:col-span-5 md:block" data-reveal-image>
+            <div class="relative aspect-[4/5] overflow-hidden rounded-t-[160px] rounded-b-xl border border-line/70 bg-surface" data-atlas>
+              {
+                displayMaterials.map((material: any, index: number) => (
+                  <div
+                    class:list={[
+                      'absolute inset-0 transition-opacity duration-700 ease-luxe',
+                      index === 0 ? 'opacity-100' : 'opacity-0',
+                    ]}
+                    data-atlas-frame={material.slug}
+                    aria-hidden={index === 0 ? 'false' : 'true'}
+                  >
+                    <Media src={material.image} alt={material.alt || material.name} fill class="h-full" sizes="28vw" />
+                  </div>
+                ))
+              }
+            </div>
+            <div class="mt-3 flex justify-between gap-4 text-[0.6rem] font-medium uppercase tracking-[0.13em] text-muted">
+              <span data-atlas-caption-name>{displayMaterials[0]?.name}</span>
+              <span data-atlas-caption-origin>{displayMaterials[0]?.origin}</span>
+            </div>
+          </div>
 
-          <p class="relative text-[0.65rem] font-medium uppercase tracking-[0.13em] text-muted">
-            {enrichedLead.edition} / {enrichedLead.family}
-          </p>
-          <h3
-            class="relative mt-4 font-display text-[clamp(2.6rem,4.4vw,4.6rem)] font-light leading-[0.94] tracking-[-0.022em]"
-          >
-            {enrichedLead.name}
-          </h3>
-          <p class="relative mt-4 font-display text-[clamp(1.3rem,1.8vw,1.65rem)] font-light italic leading-snug">
-            {enrichedLead.tagline}
-          </p>
-          <p class="relative mt-5 max-w-[44ch] text-[0.95rem] leading-[1.7] text-muted">
-            {enrichedLead.description}
-          </p>
-
-          <dl class="relative mt-7 grid grid-cols-3 gap-4 border-t border-line pt-4">
+          <ul data-stagger class="md:col-span-7">
             {
-              leadNotes.map((group) => (
-                <div>
-                  <dt class="text-[0.58rem] font-medium uppercase tracking-[0.12em] text-muted">
-                    {group.label}
-                  </dt>
-                  <dd class="mt-2 text-[0.78rem] leading-[1.5]">{group.notes.join(', ')}</dd>
-                </div>
+              displayMaterials.map((material: any) => (
+                <li class="border-b border-line/70 last:border-b-0" data-reveal>
+                  <a
+                    href={`/collection/${material.slug}/`}
+                    data-atlas-item={material.slug}
+                    data-atlas-name={material.name}
+                    data-atlas-origin={material.origin}
+                    class="group flex items-baseline justify-between gap-4 py-4 md:py-5"
+                  >
+                    <span class="flex flex-col gap-0.5">
+                      <span class="font-display text-[clamp(1.65rem,2.6vw,2.35rem)] font-light leading-none tracking-[-0.015em] transition-colors duration-300 ease-luxe group-hover:text-accent">
+                        {material.name}
+                      </span>
+                      <span class="text-[0.75rem] text-muted">{material.phrase}</span>
+                    </span>
+                    <span class="shrink-0 rounded-full border border-line/80 px-2.5 py-0.5 text-[0.58rem] font-medium uppercase tracking-[0.12em] text-muted group-hover:border-accent group-hover:text-ink transition-colors">
+                      {material.origin}
+                    </span>
+                  </a>
+                </li>
               ))
             }
-          </dl>
-
-          <div class="relative mt-8 flex flex-wrap items-end justify-between gap-5 border-t border-line pt-4">
-            <p class="flex items-baseline gap-3">
-              <span class="font-display text-3xl">{priceLabel(enrichedLead.price)}</span>
-              <span class="text-[0.68rem] uppercase tracking-[0.08em] text-muted">
-                {enrichedLead.volume} / Eau de Parfum
-              </span>
-            </p>
-            <ArrowLink href={`/collection/${enrichedLead.slug}/`}>Discover</ArrowLink>
-          </div>
+          </ul>
         </div>
       </div>
-    </div>
+      )}
 
-    <div data-stagger class="mt-20 grid gap-12 sm:grid-cols-2 lg:mt-28 lg:grid-cols-3">
-      {
-        enrichedSecondary.map((fragrance) => (
-          <FragranceCard fragrance={fragrance} aspect="4 / 5" />
-        ))
-      }
-    </div>
-
-    <div class="mt-16 border-t border-line pt-6">
-      <p class="max-w-[40ch] font-display text-[clamp(1.5rem,2.4vw,2.2rem)] font-light leading-[1.08]" data-editable-id="showcase-quote">
-        {showcaseFooterQuote}
-      </p>
-    </div>
-  </Section>
-  </div>
-  )}
-
-  {showMaterials && (
-  <div data-section-template="MATERIAL_STORY" data-section-name="Eksplorasi Material Asal">
-  <Section tone="surface" id="materials" labelledby="materials-heading" class="relative overflow-hidden">
-    <div class="relative max-w-[54ch]">
-      <SectionHeader id="materials-heading">
-        <span data-editable-id="material-title">{materialTitle}</span>
-      </SectionHeader>
-      <p data-reveal class="mt-7 max-w-[42ch] text-[0.95rem] leading-[1.7] text-muted" data-editable-id="material-subtitle">
-        {materialSubtitle}
-      </p>
-    </div>
-
-    <div class="relative mt-12 grid gap-12 lg:mt-16 lg:grid-cols-12 lg:gap-gutter">
-      <div class="hidden lg:col-span-5 lg:block" data-reveal-image>
-        <div class="relative aspect-[4/5] overflow-hidden bg-bg" data-atlas>
-          {
-            displayMaterials.map((material: any, index: number) => (
-              <div
-                class:list={[
-                  'absolute inset-0 transition-opacity duration-700 ease-luxe',
-                  index === 0 ? 'opacity-100' : 'opacity-0',
-                ]}
-                data-atlas-frame={material.slug}
-                aria-hidden={index === 0 ? 'false' : 'true'}
-              >
-                <Media src={material.image} alt={material.alt || material.name} fill class="h-full" sizes="40vw" />
-              </div>
-            ))
-          }
-        </div>
-
-        <div class="mt-4 flex justify-between gap-6 text-[0.65rem] font-medium uppercase tracking-[0.13em] text-muted">
-          <span data-atlas-caption-name>{displayMaterials[0]?.name}</span>
-          <span data-atlas-caption-origin>{displayMaterials[0]?.origin}</span>
-        </div>
-      </div>
-
-      <ul data-stagger class="lg:col-span-6 lg:col-start-7">
-        {
-          displayMaterials.map((material: any) => (
-            <li class="border-b border-line" data-reveal>
-              <a
-                href={`/collection/${material.slug}/`}
-                data-atlas-item={material.slug}
-                data-atlas-name={material.name}
-                data-atlas-origin={material.origin}
-                class="group grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1 py-6 md:py-7"
-              >
-                <span class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                  <span class="font-display text-[clamp(1.9rem,3.4vw,3rem)] font-light leading-none tracking-[-0.015em] transition-colors duration-300 ease-luxe group-hover:text-accent">
-                    {material.name}
-                  </span>
-                  <span class="text-[0.65rem] font-medium uppercase tracking-[0.13em] text-muted">
-                    {material.origin}
-                  </span>
-                </span>
-                <span class="hidden text-right text-[0.7rem] uppercase tracking-[0.08em] text-muted md:block">
-                  {material.phrase}
-                </span>
-                <span class="text-[0.8rem] text-muted md:hidden">{material.phrase}</span>
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </div>
-  </Section>
-  </div>
-  )}
-
-  {showQuiz && (
-  <section class="relative overflow-hidden border-y border-line" data-section-template="RICH_TEXT_MEDIA" data-section-name="Konsultasi Scent">
-    <div class="grid lg:grid-cols-2">
-      <div class="relative min-h-[320px] overflow-hidden lg:min-h-[680px]" data-editable-img="quiz-img">
-        <div class="absolute inset-0">
+      {showQuiz && (
+      <div
+        data-section-template="RICH_TEXT_MEDIA"
+        data-section-name="Konsultasi Scent"
+        class:list={[
+          'relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line/70 bg-bg-tint p-6 sm:p-8',
+          showMaterials ? 'lg:col-span-5' : 'lg:col-span-12',
+        ]}
+      >
+        <div class="relative aspect-[16/9] overflow-hidden rounded-2xl border border-line/60 mb-6" data-editable-img="quiz-img">
           <Media
-            src={images.atelier}
+            src={getImg('quiz-img', images.atelier)}
             alt={alts.atelier}
             fill
             class="h-full"
-            widths={[640, 960, 1280]}
-            sizes="(max-width: 1024px) 100vw, 50vw"
+            widths={[480, 760]}
+            sizes="(max-width: 1024px) 100vw, 38vw"
             parallax
             reveal
           />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#0b0e08]/45 via-transparent to-transparent"></div>
         </div>
-        <div class="absolute inset-0 bg-gradient-to-t from-[#0b0e08]/35 via-transparent to-transparent"></div>
-      </div>
 
-      <div class="relative flex flex-col justify-center bg-bg-tint px-gutter py-[clamp(3.5rem,7vw,6rem)] lg:py-24 lg:pl-[clamp(2rem,4vw,5rem)] lg:pr-[max(2.5rem,8vw)]">
-        <div class="max-w-[37rem]">
-          <h2
-            data-reveal-title
-            class="max-w-[13ch] pb-1 font-display text-[clamp(2.4rem,4.4vw,4.1rem)] font-light leading-[0.98] tracking-[-0.02em]"
-          >
-            <span data-editable-id="quiz-title">{quizTitle}</span><br /><span class="italic" data-editable-id="quiz-subtitle">{quizSubtitle}</span>
-          </h2>
-          <p data-reveal class="mt-6 max-w-[44ch] text-[0.95rem] leading-[1.7] text-muted" data-editable-id="quiz-desc">
-            {quizDesc}
-          </p>
+        <div class="flex flex-1 flex-col justify-between space-y-6">
+          <div>
+            <h2
+              data-reveal-title
+              class="pb-1 font-display text-[clamp(2.1rem,3.4vw,3.1rem)] font-light leading-[1.02] tracking-[-0.02em]"
+            >
+              <span data-editable-id="quiz-title">{quizTitle}</span>{' '}
+              <span class="italic text-accent" data-editable-id="quiz-subtitle">{quizSubtitle}</span>
+            </h2>
+            <p class="mt-3 text-[0.9rem] leading-[1.65] text-muted" data-editable-id="quiz-desc">
+              {quizDesc}
+            </p>
+          </div>
 
-          <dl class="mt-8 grid border-t border-line">
-            <div data-reveal class="flex items-baseline justify-between gap-4 border-b border-line py-3">
-              <dt class="font-display text-xl">Room</dt>
-              <dd class="text-[0.7rem] uppercase tracking-[0.08em] text-muted" data-editable-id="quiz-item-room">{quizItemRoom}</dd>
+          <dl class="grid border-t border-line/70">
+            <div class="flex items-baseline justify-between gap-4 border-b border-line/70 py-3">
+              <dt class="font-display text-lg">Room</dt>
+              <dd class="text-[0.68rem] uppercase tracking-[0.08em] text-muted text-right" data-editable-id="quiz-item-room">{quizItemRoom}</dd>
             </div>
-            <div data-reveal class="flex items-baseline justify-between gap-4 border-b border-line py-3">
-              <dt class="font-display text-xl">Material</dt>
-              <dd class="text-[0.7rem] uppercase tracking-[0.08em] text-muted" data-editable-id="quiz-item-material">{quizItemMaterial}</dd>
+            <div class="flex items-baseline justify-between gap-4 border-b border-line/70 py-3">
+              <dt class="font-display text-lg">Material</dt>
+              <dd class="text-[0.68rem] uppercase tracking-[0.08em] text-muted text-right" data-editable-id="quiz-item-material">{quizItemMaterial}</dd>
             </div>
-            <div data-reveal class="flex items-baseline justify-between gap-4 border-b border-line py-3">
-              <dt class="font-display text-xl">Trace</dt>
-              <dd class="text-[0.7rem] uppercase tracking-[0.08em] text-muted" data-editable-id="quiz-item-trace">{quizItemTrace}</dd>
+            <div class="flex items-baseline justify-between gap-4 border-b border-line/70 py-3">
+              <dt class="font-display text-lg">Trace</dt>
+              <dd class="text-[0.68rem] uppercase tracking-[0.08em] text-muted text-right" data-editable-id="quiz-item-trace">{quizItemTrace}</dd>
             </div>
           </dl>
 
-          <div data-reveal class="mt-8">
-            <Button href={quizCtaLink}><span data-editable-id="quiz-cta">{quizCtaText}</span></Button>
+          <div>
+            <Button href={quizCtaLink} class="w-full sm:w-auto">
+              <span data-editable-id="quiz-cta">{quizCtaText}</span>
+            </Button>
           </div>
         </div>
       </div>
+      )}
     </div>
-  </section>
-  )}
-
-  {showQuote && (
-  <section class="pt-section" data-section-template="HERO_SPLIT" data-section-name="Kutipan Perfumer">
-    <div data-editable-img="quote-door">
-      <Media
-        src={images.atelierDoor}
-        alt={alts.atelierDoor}
-        fill
-        class="h-[clamp(320px,52vw,640px)] w-full"
-        widths={[720, 1080, 1600]}
-        sizes="100vw"
-        parallax
-        reveal
-      />
-    </div>
-
-    <div class="mx-auto w-full max-w-page px-gutter">
-      <div class="grid gap-8 py-[clamp(2.5rem,5vw,4.5rem)] lg:grid-cols-12">
-        <blockquote class="lg:col-span-8" data-reveal>
-          <p class="font-display text-[clamp(1.9rem,4vw,3.9rem)] font-light leading-[1.03] tracking-[-0.015em]">
-            &ldquo;<span data-editable-id="quote-text">{quoteText}</span>&rdquo;
-          </p>
-        </blockquote>
-        <div class="flex flex-col justify-end gap-5 lg:col-span-3 lg:col-start-10">
-          <p class="text-[0.68rem] font-medium uppercase leading-[1.6] tracking-[0.13em] text-muted">
-            <span data-editable-id="quote-author">{quoteAuthor}</span><br />
-            <span data-editable-id="quote-role">{quoteRole}</span>
-          </p>
-          <ArrowLink href={quoteCtaLink} class="self-start"><span data-editable-id="quote-cta">{quoteCtaText}</span></ArrowLink>
-        </div>
-      </div>
-    </div>
-  </section>
+  </Section>
   )}
 
   {showProcess && (
@@ -663,11 +606,11 @@ const itemListSchema = {
       <div class="lg:col-span-4 lg:sticky lg:top-28 lg:self-start">
         <h2
           data-reveal-title
-          class="max-w-[10ch] pb-1 font-display text-[clamp(2.35rem,4.8vw,4.75rem)] font-light leading-[0.98] tracking-[-0.02em]"
+          class="max-w-[10ch] pb-1 font-display text-[clamp(2.35rem,4.6vw,4.4rem)] font-light leading-[0.98] tracking-[-0.02em]"
         >
           <span data-editable-id="process-title">{processTitle}</span>
         </h2>
-        <p data-reveal class="mt-6 max-w-[34ch] text-[0.95rem] leading-[1.7] text-muted" data-editable-id="process-subtitle">
+        <p data-reveal class="mt-5 max-w-[34ch] text-[0.92rem] leading-[1.7] text-muted" data-editable-id="process-subtitle">
           {processSubtitle}
         </p>
       </div>
@@ -680,73 +623,49 @@ const itemListSchema = {
           class="absolute left-0 top-0 hidden h-full w-px origin-top scale-y-0 bg-accent lg:block"
         ></span>
 
-        {
-          process.map((step, idx) => (
-            <article
-              data-reveal
-              class="grid gap-6 border-t border-line py-10 first:pt-0 md:grid-cols-[5fr_6fr] md:items-center md:gap-10 md:py-12"
-            >
-              <Media
-                src={step.image}
-                alt={step.alt}
-                aspect="4 / 3"
-                widths={[360, 520, 720]}
-                sizes="(max-width: 768px) 100vw, 30vw"
-                parallax
-              />
-              <div>
-                <h3 class="font-display text-[clamp(1.8rem,2.8vw,2.5rem)] font-light leading-none">
-                  <span data-editable-id={`step${idx + 1}-title`}>{step.title}</span>
-                </h3>
-                <p class="mt-3 max-w-[34ch] text-[0.92rem] leading-[1.65] text-muted" data-editable-id={`step${idx + 1}-copy`}>{step.copy}</p>
-              </div>
-            </article>
-          ))
-        }
+        <div class="grid gap-6">
+          {
+            process.map((step, idx) => (
+              <article
+                data-reveal
+                class="grid gap-6 rounded-2xl border border-line/70 bg-surface/25 p-5 md:grid-cols-[5fr_6fr] md:items-center md:gap-8 md:p-6"
+              >
+                <div class="overflow-hidden rounded-xl border border-line/50">
+                  <Media
+                    src={step.image}
+                    alt={step.alt}
+                    aspect="4 / 3"
+                    widths={[360, 520, 720]}
+                    sizes="(max-width: 768px) 100vw, 30vw"
+                    parallax
+                  />
+                </div>
+                <div class="space-y-2.5">
+                  <span class="font-mono text-[0.62rem] uppercase tracking-[0.16em] text-accent">
+                    Tahap 0{idx + 1}
+                  </span>
+                  <h3 class="font-display text-[clamp(1.75rem,2.6vw,2.4rem)] font-light leading-none">
+                    <span data-editable-id={`step${idx + 1}-title`}>{step.title}</span>
+                  </h3>
+                  <p class="max-w-[34ch] text-[0.9rem] leading-[1.65] text-muted" data-editable-id={`step${idx + 1}-copy`}>{step.copy}</p>
+                </div>
+              </article>
+            ))
+          }
+        </div>
       </div>
     </div>
   </Section>
   </div>
   )}
 
-  <Section>
-    <SectionHeader linkHref="/gallery/" linkLabel="Explore Gallery" class="mb-[clamp(2.25rem,5vw,4.25rem)]">
+  <Section spacing="tight">
+    <SectionHeader linkHref="/gallery/" linkLabel="Explore Gallery" class="mb-[clamp(2rem,4vw,3.5rem)]">
       Gallery
     </SectionHeader>
 
     <GalleryGrid client:load initialItems={galleryPreview} compact />
   </Section>
-
-  {showHalal && (
-    <div data-section-template="HALAL_BPOM_BADGE" data-section-name="Sertifikasi BPOM & Halal">
-    <Section tone="tint" spacing="tight">
-      <div class="grid items-center gap-8 lg:grid-cols-12">
-        <div class="lg:col-span-8">
-          <p class="text-[0.62rem] font-medium uppercase tracking-[0.14em] text-muted" data-editable-id="halal-eyebrow">
-            {halalEyebrow}
-          </p>
-          <h2
-            data-reveal-title
-            class="mt-3 max-w-[16ch] pb-1 font-display text-[clamp(2.2rem,4vw,3.8rem)] font-light leading-[0.98] tracking-[-0.02em]"
-          >
-            <span data-editable-id="halal-title">{halalTitle}</span>
-          </h2>
-          <p data-reveal class="mt-4 max-w-[44ch] text-[0.95rem] leading-[1.7] text-muted" data-editable-id="halal-subtitle">
-            {halalSubtitle}
-          </p>
-        </div>
-        <div data-reveal class="flex flex-col items-start gap-4 lg:col-span-4 lg:justify-end">
-          <Button href={`/verify/${halalCode}/`} class="w-full sm:w-auto">
-            <span data-editable-id="halal-cta">{halalCtaText}</span>
-          </Button>
-          <span class="text-[0.68rem] text-muted uppercase tracking-[0.08em]" data-editable-id="halal-notice">
-            {halalNotice}
-          </span>
-        </div>
-      </div>
-    </Section>
-    </div>
-  )}
 
   {showDiscovery && (
     <div data-editable-img="discovery-img" data-section-template="DISCOVERY_BANNER" data-section-name="Discovery Set Banner">

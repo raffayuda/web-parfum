@@ -334,12 +334,24 @@ function initPageTransitions() {
   });
 }
 
+function initHeroHeader() {
+  const header = document.querySelector<HTMLElement>('[data-site-header][data-hero-nav="true"]');
+  if (!header) return;
+
+  const updateHeader = () => {
+    header.setAttribute('data-scrolled', window.scrollY > 28 ? 'true' : 'false');
+  };
+  updateHeader();
+  window.addEventListener('scroll', updateHeader, { passive: true });
+}
+
 function init() {
   if (!browser) return;
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   applyStaggerGroups();
+  initHeroHeader();
   initReveals();
   initTilt();
   initMagnetic();

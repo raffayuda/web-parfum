@@ -2,12 +2,26 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHeader from '../components/ui/PageHeader.astro';
 import { MemberPortal } from '../components/member/MemberPortal';
+import { prisma } from '../../server/src/db';
+import { isMembershipFeatureEnabled } from '../lib/storeSettings';
+
+let membershipEnabled = true;
+try {
+  const settingsPage = await prisma.page.findUnique({
+    where: { slug: 'site-settings' },
+    include: { sections: true },
+  });
+  if (settingsPage?.sections?.[0]?.contentData) {
+    membershipEnabled = isMembershipFeatureEnabled(settingsPage.sections[0].contentData as any);
+  }
+} catch {}
 ---
 
 <BaseLayout
   title="Membership & Program Loyalitas OMOO"
   description="Program loyalitas otomatis OMOO Collector VIP: gratis ongkos kirim, pelacakan pesanan, dan akses prioritas batch terbaru."
   keywords="OMOO membership, Collector VIP OMOO, gratis ongkir parfum OMOO"
+  noindex={!membershipEnabled}
 >
   <PageHeader
     deck="Keanggotaan otomatis berdasarkan akumulasi pembelian Anda. Tanpa formulir pengajuan atau persetujuan manual."

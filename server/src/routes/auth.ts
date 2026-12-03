@@ -130,6 +130,7 @@ export const authRoute = new Elysia({ prefix: '/auth' })
           name: true,
           email: true,
           role: true,
+          adminPermissions: true,
           phone: true,
           memberStatus: true,
           memberTier: true,

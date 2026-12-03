@@ -2,7 +2,7 @@
 interface Props {
   href?: string;
   type?: 'button' | 'submit';
-  variant?: 'primary' | 'ghost';
+  variant?: 'primary' | 'ghost' | 'light' | 'accent';
   size?: 'default' | 'small';
   arrow?: boolean;
   class?: string;
@@ -22,13 +22,19 @@ const {
 } = Astro.props;
 
 const sizes = {
-  default: 'min-h-12 px-6 py-3.5',
-  small: 'min-h-10 px-4 py-2.5 text-[0.65rem]',
+  default: 'min-h-12 px-7 py-3.5 text-[0.7rem]',
+  small: 'min-h-10 px-5 py-2.5 text-[0.65rem]',
 };
 
 const variants = {
-  primary: 'border-ink bg-ink text-bg hover:bg-transparent hover:text-ink',
-  ghost: 'border-ink bg-transparent text-ink hover:bg-ink hover:text-bg',
+  primary:
+    'border-ink bg-ink text-bg shadow-[0_12px_28px_-14px_color-mix(in_srgb,var(--color-ink)_55%,transparent)] hover:bg-transparent hover:text-ink',
+  ghost:
+    'border-line bg-surface/40 backdrop-blur-sm text-ink hover:border-ink hover:bg-ink hover:text-bg',
+  light:
+    'border-[#ebece1]/85 bg-[#ebece1] text-[#141710] shadow-[0_14px_34px_-12px_rgba(0,0,0,0.45)] hover:bg-[#cbe17b] hover:border-[#cbe17b]',
+  accent:
+    'border-accent bg-accent text-bg hover:bg-ink hover:border-ink',
 };
 
 const Tag = href ? 'a' : 'button';
@@ -42,7 +48,7 @@ const attrs = href
 
 <Tag
   class:list={[
-    'group/button inline-flex items-center justify-center gap-3 border text-[0.7rem] font-medium uppercase leading-none tracking-[0.14em] whitespace-nowrap transition-colors duration-300 ease-luxe active:translate-y-px',
+    'group/button inline-flex items-center justify-center gap-3 rounded-full border font-medium uppercase leading-none tracking-[0.14em] whitespace-nowrap transition-all duration-300 ease-luxe active:scale-[0.98]',
     sizes[size],
     variants[variant],
     className,

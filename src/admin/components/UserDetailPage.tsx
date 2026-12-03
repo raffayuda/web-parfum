@@ -2,6 +2,13 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../../lib/query-client';
 import { api } from '../../lib/api';
+import {
+  ADMIN_MENU_PERMISSIONS,
+  DEFAULT_STORE_ADMIN_PERMISSIONS,
+  isAnyAdminRole,
+  isSuperAdminRole,
+} from '../../lib/adminPermissions';
+import { UserRolePermissionsSection } from './UserRolePermissionsSection';
 import { AdminLayout } from './AdminLayout';
 import { Button } from '../../components/ui/react/Button';
 import { Input } from '../../components/ui/react/Input';
@@ -40,10 +47,20 @@ const UserDetailContent: React.FC<UserDetailPageProps> = ({ userId }) => {
     email: '',
     phone: '',
     role: 'CUSTOMER',
+    adminPermissions: [] as string[],
     memberStatus: 'NONE',
     memberTier: '',
     password: '',
   });
+
+  const isSuperAdminViewer = React.useMemo(() => {
+    try {
+      const raw = localStorage.getItem('omoo_customer_user');
+      return raw ? isSuperAdminRole(JSON.parse(raw)?.role) : false;
+    } catch {
+      return false;
+    }
+  }, []);
 
   // Fetch single user detail
   const { data: userDetailData, isLoading, isError } = useQuery({
@@ -102,6 +119,10 @@ const UserDetailContent: React.FC<UserDetailPageProps> = ({ userId }) => {
       email: user.email || '',
       phone: user.phone || '',
       role: user.role || 'CUSTOMER',
+      adminPermissions:
+        Array.isArray(user.adminPermissions) && user.adminPermissions.length > 0
+          ? user.adminPermissions
+          : [...DEFAULT_STORE_ADMIN_PERMISSIONS],
       memberStatus: user.memberStatus || 'NONE',
       memberTier: user.memberTier || '',
       password: '',
@@ -115,6 +136,7 @@ const UserDetailContent: React.FC<UserDetailPageProps> = ({ userId }) => {
       email: '',
       phone: '',
       role: 'CUSTOMER',
+      adminPermissions: [...DEFAULT_STORE_ADMIN_PERMISSIONS],
       memberStatus: 'NONE',
       memberTier: '',
       password: '',
@@ -197,24 +219,28 @@ const UserDetailContent: React.FC<UserDetailPageProps> = ({ userId }) => {
             <span>Tambah User Baru</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleOpenEditModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border border-line bg-surface/40 hover:bg-surface text-ink transition-colors cursor-pointer"
-          >
-            <Edit className="w-3.5 h-3.5 text-accent" />
-            <span>Edit User</span>
-          </button>
+          {(!isAnyAdminRole(user.role) || isSuperAdminViewer) && (
+            <>
+              <button
+                type="button"
+                onClick={handleOpenEditModal}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border border-line bg-surface/40 hover:bg-surface text-ink transition-colors cursor-pointer"
+              >
+                <Edit className="w-3.5 h-3.5 text-accent" />
+                <span>Edit User</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={handleDeleteUser}
-            disabled={deleteUserMutation.isPending}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-colors cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Hapus User</span>
-          </button>
+              <button
+                type="button"
+                onClick={handleDeleteUser}
+                disabled={deleteUserMutation.isPending}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Hapus User</span>
+              </button>
+            </>
+          )}
 
           <span className="text-[0.65rem] font-mono uppercase text-muted ml-2">
             ID: {user.id}
@@ -235,7 +261,15 @@ const UserDetailContent: React.FC<UserDetailPageProps> = ({ userId }) => {
                 <h1 className="font-display text-2xl sm:text-3xl text-ink font-normal">
                   {user.name}
                 </h1>
-                {user.memberTier ? (
+                {user.role === 'ADMIN' ? (
+                  <span className="px-2 py-0.5 text-[0.62rem] uppercase font-semibold bg-ink text-bg">
+                    Super Admin
+                  </span>
+                ) : user.role === 'STORE_ADMIN' ? (
+                  <span className="px-2 py-0.5 text-[0.62rem] uppercase font-semibold bg-accent-fill/25 border border-accent text-ink">
+                    Admin Toko ({Array.isArray(user.adminPermissions) ? user.adminPermissions.length : 0} Menu)
+                  </span>
+                ) : user.memberTier ? (
                   <span className="px-2 py-0.5 text-[0.62rem] uppercase font-semibold bg-accent-fill/20 border border-accent/40 text-ink">
                     {user.memberTier === 'Collector' ? 'Collector VIP' : user.memberTier}
                   </span>
@@ -304,6 +338,45 @@ const UserDetailContent: React.FC<UserDetailPageProps> = ({ userId }) => {
           </div>
         </div>
       </div>
+
+      {/* Hak Akses Menu Dashboard (Admin Toko) */}
+      {user.role === 'STORE_ADMIN' && (
+        <div className="border border-accent/40 bg-accent/5 p-5 space-y-3">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-accent" />
+              <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink">
+                Hak Akses Menu Admin Toko
+              </h2>
+            </div>
+            {isSuperAdminViewer && (
+              <button
+                type="button"
+                onClick={handleOpenEditModal}
+                className="text-[0.65rem] font-semibold uppercase tracking-wider text-accent hover:underline cursor-pointer"
+              >
+                Ubah Hak Akses &rarr;
+              </button>
+            )}
+          </div>
+          {Array.isArray(user.adminPermissions) && user.adminPermissions.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {ADMIN_MENU_PERMISSIONS.filter((p) => user.adminPermissions.includes(p.id)).map((p) => (
+                <span
+                  key={p.id}
+                  className="px-2.5 py-1 border border-line bg-bg text-[0.68rem] font-medium text-ink"
+                >
+                  {p.label}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted">
+              Belum ada menu dashboard yang diizinkan untuk akun Admin Toko ini.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* User's Order & Transactions List */}
       <div className="space-y-4">
@@ -421,42 +494,11 @@ const UserDetailContent: React.FC<UserDetailPageProps> = ({ userId }) => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-[0.65rem] font-semibold tracking-[0.1em] uppercase text-muted block">
-                Peran (Role)
-              </label>
-              <select
-                value={formData.role}
-                onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                className="w-full bg-surface/40 border border-line px-3 py-2 text-xs text-ink focus:border-accent outline-none"
-              >
-                <option value="CUSTOMER">CUSTOMER</option>
-                <option value="ADMIN">ADMIN</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-[0.65rem] font-semibold tracking-[0.1em] uppercase text-muted block">
-                Status Member
-              </label>
-              <select
-                value={formData.memberStatus}
-                onChange={(e) => setFormData({ ...formData, memberStatus: e.target.value })}
-                className="w-full bg-surface/40 border border-line px-3 py-2 text-xs text-ink focus:border-accent outline-none"
-              >
-                <option value="NONE">NONE</option>
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="PENDING">PENDING</option>
-              </select>
-            </div>
-
-            <Input
-              label="Tier Member"
-              value={formData.memberTier}
-              onChange={(e) => setFormData({ ...formData, memberTier: e.target.value })}
-            />
-          </div>
+          <UserRolePermissionsSection
+            values={formData}
+            isSuperAdminViewer={isSuperAdminViewer}
+            onChange={setFormData}
+          />
 
           <Input
             label="Ubah Password (Kosongkan jika tidak diubah)"
@@ -514,43 +556,11 @@ const UserDetailContent: React.FC<UserDetailPageProps> = ({ userId }) => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-[0.65rem] font-semibold tracking-[0.1em] uppercase text-muted block">
-                Peran (Role)
-              </label>
-              <select
-                value={formData.role}
-                onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                className="w-full bg-surface/40 border border-line px-3 py-2 text-xs text-ink focus:border-accent outline-none"
-              >
-                <option value="CUSTOMER">CUSTOMER</option>
-                <option value="ADMIN">ADMIN</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-[0.65rem] font-semibold tracking-[0.1em] uppercase text-muted block">
-                Status Member
-              </label>
-              <select
-                value={formData.memberStatus}
-                onChange={(e) => setFormData({ ...formData, memberStatus: e.target.value })}
-                className="w-full bg-surface/40 border border-line px-3 py-2 text-xs text-ink focus:border-accent outline-none"
-              >
-                <option value="NONE">NONE</option>
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="PENDING">PENDING</option>
-              </select>
-            </div>
-
-            <Input
-              label="Tier Member"
-              value={formData.memberTier}
-              onChange={(e) => setFormData({ ...formData, memberTier: e.target.value })}
-              placeholder="Member atau Collector"
-            />
-          </div>
+          <UserRolePermissionsSection
+            values={formData}
+            isSuperAdminViewer={isSuperAdminViewer}
+            onChange={setFormData}
+          />
 
           <Input
             label="Password Akun (Opsional)"

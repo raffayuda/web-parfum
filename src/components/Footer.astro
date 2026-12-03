@@ -5,6 +5,12 @@ import SocialLinks from './ui/SocialLinks.astro';
 import { site } from '../data/site';
 import { prisma } from '../../server/src/db';
 import { defaultSettings } from '../../server/src/routes/settings';
+import {
+  buildWhatsappHref,
+  getPrimaryAdminContact,
+  isMembershipFeatureEnabled,
+  resolveAdminContacts,
+} from '../lib/storeSettings';
 
 const year = new Date().getFullYear();
 
@@ -20,6 +26,10 @@ try {
     settings = { ...defaultSettings, ...c };
   }
 } catch (e) {}
+
+const membershipEnabled = isMembershipFeatureEnabled(settings);
+const adminContacts = resolveAdminContacts(settings);
+const primaryAdmin = getPrimaryAdminContact(settings);
 
 const getTxt = (key: string, fallback: string) =>
   String(settings[key] || fallback)
@@ -72,7 +82,7 @@ const getTxt = (key: string, fallback: string) =>
                 ['/about', 'About Us'],
                 ['/gallery', 'Gallery'],
                 ['/account/orders', 'My Orders'],
-                ['/member', 'Membership'],
+                ...(membershipEnabled ? [['/member', 'Membership']] : []),
                 ['/admin', 'Portal Admin'],
               ].map(([href, label]) => (
                 <li>
@@ -117,11 +127,21 @@ const getTxt = (key: string, fallback: string) =>
           <p class="mt-3 max-w-[28ch] text-[0.75rem] leading-relaxed text-muted" data-editable-id="footer-email-note">
             {getTxt('footerEmailNote', 'Kami membalas dalam 1-2 hari kerja.')}
           </p>
-          {settings.phone && (
-            <p class="mt-2 text-[0.75rem] text-muted">
-              WhatsApp: <span data-editable-id="footer-phone">{getTxt('phone', settings.phone)}</span>
-            </p>
-          )}
+          <div class="mt-2 space-y-1">
+            {adminContacts.map((contact) => (
+              <p class="text-[0.75rem] text-muted">
+                {adminContacts.length > 1 ? `WA ${contact.label}: ` : 'WhatsApp: '}
+                <a
+                  href={buildWhatsappHref('Halo OMOO, saya ingin bertanya tentang koleksi parfum.', contact.number)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="underline underline-offset-4 hover:text-ink transition-colors"
+                >
+                  {contact.display || primaryAdmin.display}
+                </a>
+              </p>
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -133,7 +153,7 @@ const getTxt = (key: string, fallback: string) =>
           {getTxt('footerSocialHeading', 'Kabar terbaru dan catatan aroma OMOO.')}
         </p>
       </div>
-      <SocialLinks variant="tiles" whatsapp showHandle />
+      <SocialLinks variant="tiles" whatsapp showHandle settingsData={settings} />
     </div>
 
     <Wordmark

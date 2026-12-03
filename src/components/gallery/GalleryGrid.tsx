@@ -83,10 +83,10 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({ initialItems, compact 
                     setSelectedCategory(cat);
                     setActiveIndex(null);
                   }}
-                  className={`px-3.5 py-2 text-[0.68rem] uppercase tracking-[0.12em] font-semibold border transition-colors cursor-pointer ${
+                  className={`rounded-full px-4 py-2 text-[0.68rem] uppercase tracking-[0.12em] font-semibold border transition-all cursor-pointer ${
                     isActive
                       ? 'border-ink bg-ink text-bg'
-                      : 'border-line bg-surface/30 text-muted hover:text-ink hover:border-ink/50'
+                      : 'border-line bg-surface/40 text-muted hover:text-ink hover:border-ink/50'
                   }`}
                 >
                   {cat === 'ALL' ? `Semua (${initialItems.length})` : cat}
@@ -114,19 +114,19 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({ initialItems, compact 
                 key={item.id}
                 type="button"
                 onClick={() => setActiveIndex(idx)}
-                className="group text-left border border-line bg-surface/20 p-3.5 space-y-3.5 transition-all duration-300 hover:border-ink hover:bg-surface/35 cursor-pointer flex flex-col"
+                className="group text-left rounded-2xl border border-line/70 bg-surface/35 p-4 space-y-3.5 transition-all duration-300 hover:-translate-y-1 hover:border-accent/70 hover:bg-surface/65 hover:shadow-[0_20px_40px_-24px_color-mix(in_srgb,var(--color-ink)_18%,transparent)] cursor-pointer flex flex-col"
               >
-                <div className="relative w-full aspect-[4/5] overflow-hidden bg-surface border border-line/60">
+                <div className="relative w-full aspect-[4/5] overflow-hidden rounded-xl bg-surface border border-line/50">
                   <img
                     src={imgSrc}
                     alt={item.title}
                     loading="lazy"
                     className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                   />
-                  <div className="absolute top-3 left-3 px-2.5 py-1 bg-bg/90 backdrop-blur-sm border border-line text-[0.58rem] uppercase tracking-[0.12em] font-semibold text-ink">
+                  <div className="absolute top-3 left-3 rounded-full px-3 py-1 bg-bg/85 backdrop-blur-md border border-line/70 text-[0.58rem] uppercase tracking-[0.12em] font-semibold text-ink">
                     {item.category}
                   </div>
-                  <div className="absolute bottom-3 right-3 w-8 h-8 bg-bg/90 backdrop-blur-sm border border-line flex items-center justify-center text-ink opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                  <div className="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-bg/90 backdrop-blur-md border border-line/80 flex items-center justify-center text-ink opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                     <ArrowUpRight className="w-4 h-4 text-accent" />
                   </div>
                 </div>
@@ -175,13 +175,13 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({ initialItems, compact 
                     prev === null ? null : (prev - 1 + visibleItems.length) % visibleItems.length
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-line bg-bg hover:border-ink text-xs uppercase tracking-wider text-ink transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 border border-line bg-bg hover:border-ink text-xs uppercase tracking-wider text-ink transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span>Sebelumnya</span>
               </button>
 
-              <span className="text-[0.68rem] uppercase tracking-[0.12em] text-muted">
+              <span className="text-[0.68rem] uppercase tracking-[0.12em] text-muted tabular-nums">
                 {(activeIndex ?? 0) + 1} / {visibleItems.length}
               </span>
 
@@ -192,7 +192,7 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({ initialItems, compact 
                     prev === null ? null : (prev + 1) % visibleItems.length
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-line bg-bg hover:border-ink text-xs uppercase tracking-wider text-ink transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 border border-line bg-bg hover:border-ink text-xs uppercase tracking-wider text-ink transition-colors cursor-pointer"
               >
                 <span>Berikutnya</span>
                 <ChevronRight className="w-4 h-4" />
@@ -203,7 +203,7 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({ initialItems, compact 
       >
         {activeItem && (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-            <div className="md:col-span-7 border border-line bg-surface overflow-hidden">
+            <div className="md:col-span-7 rounded-2xl border border-line/70 bg-surface overflow-hidden">
               <img
                 src={resolvePublicImageUrl(activeItem.image)}
                 alt={activeItem.title}
@@ -213,7 +213,7 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({ initialItems, compact 
 
             <div className="md:col-span-5 space-y-5">
               <div className="space-y-2 border-b border-line pb-4">
-                <span className="inline-block px-2.5 py-1 text-[0.6rem] uppercase tracking-[0.12em] font-semibold border border-accent bg-accent-fill/20 text-ink">
+                <span className="inline-block rounded-full px-3 py-1 text-[0.6rem] uppercase tracking-[0.12em] font-semibold border border-accent bg-accent-fill/20 text-ink">
                   {activeItem.category}
                 </span>
                 <h4 className="font-display text-2xl text-ink font-normal leading-tight pt-1">

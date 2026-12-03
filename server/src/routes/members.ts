@@ -44,9 +44,17 @@ export const membersRoute = new Elysia({ prefix: '/members' })
         getLoyaltyConfig(),
       ]);
 
+      const settingsPage = await prisma.page.findUnique({
+        where: { slug: 'site-settings' },
+        include: { sections: true },
+      });
+      const siteContent = (settingsPage?.sections?.[0]?.contentData as any) || {};
+      const membershipEnabled = siteContent.membershipEnabled !== false;
+
       if (!session) {
         return {
           success: true,
+          membershipEnabled,
           authenticated: false,
           user: null,
           loyalty: buildLoyaltySummary(0, 0, null, config),
@@ -62,6 +70,7 @@ export const membersRoute = new Elysia({ prefix: '/members' })
           email: true,
           phone: true,
           role: true,
+          adminPermissions: true,
           memberStatus: true,
           memberTier: true,
           memberSince: true,
@@ -70,6 +79,7 @@ export const membersRoute = new Elysia({ prefix: '/members' })
 
       return {
         success: true,
+        membershipEnabled,
         authenticated: true,
         user,
         loyalty: loyalty ?? buildLoyaltySummary(0, 0, null, config),
@@ -88,7 +98,7 @@ export const membersRoute = new Elysia({ prefix: '/members' })
 
       const [users, qualifyingOrders] = await Promise.all([
         prisma.user.findMany({
-          where: { role: { not: UserRole.ADMIN } },
+          where: { role: { notIn: [UserRole.ADMIN, UserRole.STORE_ADMIN] } },
           orderBy: { createdAt: 'desc' },
           select: {
             id: true,
@@ -204,8 +214,8 @@ export const membersRoute = new Elysia({ prefix: '/members' })
             memberStatus: MemberStatus.ACTIVE,
             memberSince: existing.memberSince ?? new Date(),
             role:
-              existing.role === UserRole.ADMIN
-                ? UserRole.ADMIN
+              existing.role === UserRole.ADMIN || existing.role === UserRole.STORE_ADMIN
+                ? existing.role
                 : isCollector
                   ? UserRole.MEMBER
                   : UserRole.CUSTOMER,

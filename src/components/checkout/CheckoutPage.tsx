@@ -95,6 +95,11 @@ export const CheckoutPage: React.FC = () => {
   const [catalogPerfumes, setCatalogPerfumes] = useState<any[]>([]);
   const [adminWaNumber, setAdminWaNumber] = useState<string>('6281200000000');
   const [baseShippingFee, setBaseShippingFee] = useState<number>(25000);
+  const [isMembershipEnabled, setIsMembershipEnabled] = useState<boolean>(true);
+  const [qrisMeta, setQrisMeta] = useState<{ merchantName: string; nmid: string }>({
+    merchantName: 'OMOO INDONESIA',
+    nmid: 'ID102026OMOO01',
+  });
   const [isCartMode, setIsCartMode] = useState(false);
   const [isLoadingProduct, setIsLoadingProduct] = useState(false);
 
@@ -183,7 +188,7 @@ export const CheckoutPage: React.FC = () => {
     window.addEventListener('omoo:auth-changed', refreshAuth);
     window.addEventListener('storage', refreshAuth);
 
-    // Load Store Settings (Admin WhatsApp number & shippingFee)
+    // Load Store Settings (Admin WhatsApp number, shippingFee, membershipEnabled & QRIS metadata)
     api
       .getSettings()
       .then((res) => {
@@ -196,6 +201,15 @@ export const CheckoutPage: React.FC = () => {
         }
         if (res?.data?.shippingFee !== undefined) {
           setBaseShippingFee(Math.max(0, Number(res.data.shippingFee) || 0));
+        }
+        if (res?.data?.membershipEnabled !== undefined) {
+          setIsMembershipEnabled(res.data.membershipEnabled !== false);
+        }
+        if (res?.data?.qrisMerchantName || res?.data?.qrisNmid) {
+          setQrisMeta({
+            merchantName: res.data.qrisMerchantName || 'OMOO INDONESIA',
+            nmid: res.data.qrisNmid || 'ID102026OMOO01',
+          });
         }
       })
       .catch(() => {});
@@ -731,9 +745,11 @@ export const CheckoutPage: React.FC = () => {
   const freeShippingBenefit = (loyaltyInfo?.benefits || []).find(
     (b: any) => b.id === 'free-shipping'
   );
-  const hasFreeShippingPerk = freeShippingBenefit
-    ? Boolean(freeShippingBenefit.unlocked)
-    : Boolean(loyaltyInfo?.isVip || loggedInUser?.memberTier === 'Collector');
+  const hasFreeShippingPerk =
+    isMembershipEnabled &&
+    (freeShippingBenefit
+      ? Boolean(freeShippingBenefit.unlocked)
+      : Boolean(loyaltyInfo?.isVip || loggedInUser?.memberTier === 'Collector'));
   const appliedShippingFee = hasFreeShippingPerk ? 0 : baseShippingFee;
   const totalAmount = subtotalAmount + appliedShippingFee;
   const formattedSubtotal = formatIdr(subtotalAmount);
@@ -1388,7 +1404,7 @@ export const CheckoutPage: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    {!hasFreeShippingPerk && baseShippingFee > 0 && loyaltyInfo && (
+                    {isMembershipEnabled && !hasFreeShippingPerk && baseShippingFee > 0 && loyaltyInfo && (
                       <p className="text-[0.65rem] text-muted text-right">
                         Gratis ongkir otomatis untuk {loyaltyInfo.vipTierLabel || 'Collector VIP'} (
                         {loyaltyInfo.remainingForVip > 0
@@ -1409,7 +1425,7 @@ export const CheckoutPage: React.FC = () => {
                     </span>
                   </div>
 
-                  {(loyaltyInfo?.isVip || loggedInUser?.memberTier === 'Collector') && (
+                  {isMembershipEnabled && (loyaltyInfo?.isVip || loggedInUser?.memberTier === 'Collector') && (
                     <div className="flex justify-between items-center p-2.5 border border-accent bg-accent-fill/20 text-ink">
                       <span className="flex items-center gap-1.5 font-medium">
                         <Sparkles className="w-3.5 h-3.5 text-accent" />
@@ -1485,6 +1501,7 @@ export const CheckoutPage: React.FC = () => {
               <div className="inline-block p-5 bg-white border border-line shadow-xl mx-auto">
                 <img
                   src={
+                    orderResult.qrisQrCodeUrl ||
                     orderResult.qrisPayload?.qrImageUrl ||
                     `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(
                       `OMOO-ORDER-${orderResult.orderNumber}-${totalAmount}`
@@ -1493,9 +1510,9 @@ export const CheckoutPage: React.FC = () => {
                   alt={`QRIS Pesanan ${orderResult.orderNumber}`}
                   className="w-56 h-56 sm:w-64 sm:h-64 object-contain mx-auto"
                 />
-                <div className="mt-3 pt-2 border-t border-gray-200 flex items-center justify-between text-[0.65rem] text-gray-700 font-semibold uppercase tracking-wider">
-                  <span>NMID: ID102026OMOO01</span>
-                  <span>OMOO INDONESIA</span>
+                <div className="mt-3 pt-2 border-t border-gray-200 flex items-center justify-between gap-4 text-[0.65rem] text-gray-700 font-semibold uppercase tracking-wider">
+                  <span>NMID: {orderResult.qrisNmid || qrisMeta.nmid}</span>
+                  <span>{orderResult.qrisMerchantName || qrisMeta.merchantName}</span>
                 </div>
               </div>
 

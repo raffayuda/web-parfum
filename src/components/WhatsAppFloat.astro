@@ -1,10 +1,23 @@
 ---
 import { Icon } from 'astro-icon/components';
-import { whatsappHref } from '../data/site';
+import { prisma } from '../../server/src/db';
+import { buildWhatsappHref, getPrimaryAdminContact } from '../lib/storeSettings';
+
+let primaryWaNumber: string | undefined;
+try {
+  const settingsPage = await prisma.page.findUnique({
+    where: { slug: 'site-settings' },
+    include: { sections: true },
+  });
+  const content = (settingsPage?.sections?.[0]?.contentData as any) || null;
+  if (content) {
+    primaryWaNumber = getPrimaryAdminContact(content).number;
+  }
+} catch {}
 ---
 
 <a
-  href={whatsappHref('Halo OMOO, saya ingin bertanya atau memesan parfum.')}
+  href={buildWhatsappHref('Halo OMOO, saya ingin bertanya atau memesan parfum.', primaryWaNumber)}
   target="_blank"
   rel="noopener noreferrer"
   aria-label="Chat with OMOO on WhatsApp"
