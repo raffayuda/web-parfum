@@ -23,62 +23,67 @@ async function getActorFromRequest(request: Request) {
 
 export const usersRoute = new Elysia({ prefix: '/users' })
   // List all users / customers (Admin)
-  .get('/', async ({ query }) => {
-    const { search } = query as { search?: string };
-    const where: any = {};
+  .get('/', async ({ query, set }) => {
+    try {
+      const { search } = query as { search?: string };
+      const where: any = {};
 
-    if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' as const } },
-        { email: { contains: search, mode: 'insensitive' as const } },
-        { phone: { contains: search, mode: 'insensitive' as const } },
-      ];
-    }
+      if (search) {
+        where.OR = [
+          { name: { contains: search, mode: 'insensitive' as const } },
+          { email: { contains: search, mode: 'insensitive' as const } },
+          { phone: { contains: search, mode: 'insensitive' as const } },
+        ];
+      }
 
-    const users = await prisma.user.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        role: true,
-        adminPermissions: true,
-        memberStatus: true,
-        memberTier: true,
-        memberSince: true,
-        createdAt: true,
-        orders: {
-          orderBy: { createdAt: 'desc' },
-          select: {
-            id: true,
-            orderNumber: true,
-            totalAmount: true,
-            status: true,
-            paymentMethod: true,
-            trackingNumber: true,
-            shippingCourier: true,
-            createdAt: true,
-            items: true,
+      const users = await prisma.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          role: true,
+          adminPermissions: true,
+          memberStatus: true,
+          memberTier: true,
+          memberSince: true,
+          createdAt: true,
+          orders: {
+            orderBy: { createdAt: 'desc' },
+            select: {
+              id: true,
+              orderNumber: true,
+              totalAmount: true,
+              status: true,
+              paymentMethod: true,
+              trackingNumber: true,
+              shippingCourier: true,
+              createdAt: true,
+              items: true,
+            },
           },
         },
-      },
-    });
+      });
 
-    const enrichedUsers = users.map((u) => {
-      const totalSpent = u.orders
-        .filter((o) => o.status !== 'CANCELLED')
-        .reduce((sum, o) => sum + o.totalAmount, 0);
+      const enrichedUsers = users.map((u) => {
+        const totalSpent = u.orders
+          .filter((o) => o.status !== 'CANCELLED')
+          .reduce((sum, o) => sum + o.totalAmount, 0);
 
-      return {
-        ...u,
-        totalOrders: u.orders.length,
-        totalSpent,
-      };
-    });
+        return {
+          ...u,
+          totalOrders: u.orders.length,
+          totalSpent,
+        };
+      });
 
-    return { success: true, data: enrichedUsers, count: enrichedUsers.length };
+      return { success: true, data: enrichedUsers, count: enrichedUsers.length };
+    } catch (e: any) {
+      set.status = 500;
+      return { success: false, message: e.message || 'Gagal memuat data pengguna.' };
+    }
   })
 
   // Get single user detail with full order history

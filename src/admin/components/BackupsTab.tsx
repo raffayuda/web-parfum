@@ -48,7 +48,12 @@ export const BackupsTab: React.FC = () => {
         if (res.createdToday) {
           toast.success('Backup otomatis harian untuk hari ini berhasil dibuat.');
         }
+      } else if (res?.message) {
+        toast.error(res.message);
       }
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || 'Backup otomatis harian gagal dijalankan.');
     },
   });
 
@@ -104,7 +109,7 @@ export const BackupsTab: React.FC = () => {
   const backups: any[] = backupsRes?.data || [];
   const retentionDays: number = backupsRes?.retentionDays || 7;
   const totalSize = backups.reduce((sum, b) => sum + (Number(b.sizeBytes) || 0), 0);
-  const apiFailed = isError || (backupsRes && backupsRes.success === false);
+  const apiFailed = isError || (backupsRes && backupsRes.success === false) || syncDailyMutation.isError;
 
   if (isLoading) {
     return (
@@ -172,7 +177,10 @@ export const BackupsTab: React.FC = () => {
             <div>
               <p className="font-semibold">Gagal memuat daftar backup dari server.</p>
               <p className="opacity-85 mt-0.5">
-                {(error as any)?.message || backupsRes?.message || 'Koneksi ke endpoint /api/backups gagal atau timeout.'}
+                {(error as any)?.message ||
+                  (syncDailyMutation.error as any)?.message ||
+                  backupsRes?.message ||
+                  'Koneksi ke endpoint /api/backups gagal atau timeout.'}
               </p>
             </div>
           </div>

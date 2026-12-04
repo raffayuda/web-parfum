@@ -14,6 +14,7 @@ import {
   Sliders,
   Plus,
   Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -47,9 +48,16 @@ export const MembersTab: React.FC = () => {
     benefits: [],
   });
 
-  const { data: membersRes, isLoading, refetch } = useQuery({
+  const {
+    data: membersRes,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['admin-members'],
     queryFn: () => api.getMembers(),
+    retry: 1,
   });
 
   const { data: configRes } = useQuery({
@@ -161,6 +169,26 @@ export const MembersTab: React.FC = () => {
     return (
       <div className="p-8 text-center text-muted text-xs uppercase tracking-[0.1em]">
         Memuat data member & loyalty...
+      </div>
+    );
+  }
+
+  if (isError || membersRes?.success === false) {
+    return (
+      <div className="space-y-6">
+        <MembershipStatusBanner />
+        <div className="border border-red-500/40 bg-red-500/10 p-6 text-center space-y-3">
+          <AlertTriangle className="w-7 h-7 text-red-600 mx-auto" />
+          <div>
+            <p className="text-sm text-ink font-semibold">Gagal memuat data member &amp; loyalty</p>
+            <p className="text-xs text-muted mt-1">
+              {(error as any)?.message || membersRes?.message || 'Server mengembalikan kesalahan saat mengambil data member.'}
+            </p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+            Muat Ulang
+          </Button>
+        </div>
       </div>
     );
   }

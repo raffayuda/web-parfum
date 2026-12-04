@@ -34,6 +34,7 @@ import {
   Edit,
   Trash2,
   UserPlus,
+  AlertTriangle,
 } from 'lucide-react';
 
 export const CustomersTab: React.FC = () => {
@@ -80,9 +81,16 @@ export const CustomersTab: React.FC = () => {
   };
 
   // Fetch list of users
-  const { data: usersData, isLoading: isLoadingUsers } = useQuery({
+  const {
+    data: usersData,
+    isLoading: isLoadingUsers,
+    isError: isUsersError,
+    error: usersError,
+    refetch: refetchUsers,
+  } = useQuery({
     queryKey: ['admin-users', searchTerm],
     queryFn: () => api.getUsers({ search: searchTerm }),
+    retry: 1,
   });
 
   // Fetch detail of selected user
@@ -623,6 +631,19 @@ export const CustomersTab: React.FC = () => {
       {/* Users Table */}
       {isLoadingUsers ? (
         <div className="p-8 text-center text-xs text-muted">Memuat data user...</div>
+      ) : isUsersError || usersData?.success === false ? (
+        <div className="border border-red-500/40 bg-red-500/10 p-6 text-center space-y-3">
+          <AlertTriangle className="w-7 h-7 text-red-600 mx-auto" />
+          <div>
+            <p className="text-sm text-ink font-semibold">Gagal memuat data user dari server</p>
+            <p className="text-xs text-muted mt-1">
+              {(usersError as any)?.message || usersData?.message || 'Server mengembalikan kesalahan saat membaca data user.'}
+            </p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => refetchUsers()}>
+            Coba Lagi
+          </Button>
+        </div>
       ) : users.length === 0 ? (
         <div className="border border-line bg-surface/10 p-8 text-center space-y-2">
           <Users className="w-8 h-8 text-muted mx-auto opacity-50" />

@@ -129,39 +129,81 @@ export async function createDatabaseBackup(
   const now = new Date();
   const backupDate = getJakartaDateKey(now);
 
-  const [users, fragrances, orders, certifications, pages] = await Promise.all([
-    prisma.user.findMany({
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        role: true,
-        emailVerified: true,
-        memberStatus: true,
-        memberTier: true,
-        memberSince: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    }),
-    prisma.fragrance.findMany(),
-    prisma.order.findMany({
-      include: { items: true },
-    }),
-    prisma.certification.findMany(),
-    prisma.page.findMany({
-      where: { slug: { not: BACKUP_PAGE_SLUG } },
-      include: { sections: true },
-    }),
-  ]);
+  const [usersRows, fragrancesRows, rawOrdersRows, orderItemsRows, certsRows, pagesRows, sectionsRows] =
+    await Promise.all([
+      prisma.$queryRaw<Array<{ row: Record<string, any> }>>`
+        SELECT row_to_json(u) AS row
+        FROM "users" u
+        ORDER BY u."createdAt" ASC
+      `,
+      prisma.$queryRaw<Array<{ row: Record<string, any> }>>`
+        SELECT row_to_json(f) AS row
+        FROM "fragrances" f
+        ORDER BY f.edition ASC
+      `,
+      prisma.$queryRaw<Array<{ row: Record<string, any> }>>`
+        SELECT row_to_json(o) AS row
+        FROM "orders" o
+        ORDER BY o."createdAt" DESC
+      `,
+      prisma.$queryRaw<Array<{ row: Record<string, any> }>>`
+        SELECT row_to_json(oi) AS row
+        FROM "order_items" oi
+      `,
+      prisma.$queryRaw<Array<{ row: Record<string, any> }>>`
+        SELECT row_to_json(c) AS row
+        FROM "certifications" c
+        ORDER BY c."createdAt" DESC
+      `,
+      prisma.$queryRaw<Array<{ row: Record<string, any> }>>`
+        SELECT row_to_json(p) AS row
+        FROM "pages" p
+        WHERE p.slug <> ${BACKUP_PAGE_SLUG}
+        ORDER BY p.slug ASC
+      `,
+      prisma.$queryRaw<Array<{ row: Record<string, any> }>>`
+        SELECT row_to_json(ps) AS row
+        FROM "page_sections" ps
+        INNER JOIN "pages" p ON p.id = ps."pageId"
+        WHERE p.slug <> ${BACKUP_PAGE_SLUG}
+        ORDER BY ps."order" ASC
+      `,
+    ]);
+
+  const users = usersRows.map((r) => r.row);
+  const fragrances = fragrancesRows.map((r) => r.row);
+  const certifications = certsRows.map((r) => r.row);
+  const orderItems = orderItemsRows.map((r) => r.row);
+  const pageSections = sectionsRows.map((r) => r.row);
+
+  const itemsByOrderId = new Map<string, any[]>();
+  for (const item of orderItems) {
+    const arr = itemsByOrderId.get(item.orderId) || [];
+    arr.push(item);
+    itemsByOrderId.set(item.orderId, arr);
+  }
+  const orders = rawOrdersRows.map(({ row }) => ({
+    ...row,
+    items: itemsByOrderId.get(row.id) || [],
+  }));
+
+  const sectionsByPageId = new Map<string, any[]>();
+  for (const sec of pageSections) {
+    const arr = sectionsByPageId.get(sec.pageId) || [];
+    arr.push(sec);
+    sectionsByPageId.set(sec.pageId, arr);
+  }
+  const pagesWithSections = pagesRows.map(({ row }) => ({
+    ...row,
+    sections: sectionsByPageId.get(row.id) || [],
+  }));
 
   const stats: BackupStats = {
     users: users.length,
     fragrances: fragrances.length,
     orders: orders.length,
     certifications: certifications.length,
-    pages: pages.length,
+    pages: pagesWithSections.length,
   };
 
   const snapshot = {
@@ -176,7 +218,7 @@ export async function createDatabaseBackup(
       fragrances,
       orders,
       certifications,
-      pages,
+      pages: pagesWithSections,
     },
   };
 
