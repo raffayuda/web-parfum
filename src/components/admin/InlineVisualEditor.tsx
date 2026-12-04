@@ -582,6 +582,14 @@ export const InlineVisualEditor: React.FC = () => {
               </button>
 
               <a
+                href="/admin?tab=hero-carousel"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 font-medium text-accent hover:text-ink border border-accent/40 hover:border-ink transition-colors"
+                title="Edit Slide Hero Carousel & Animasi Ketik"
+              >
+                <span>Slide Hero</span>
+              </a>
+
+              <a
                 href="/admin"
                 className="inline-flex items-center justify-center p-1.5 text-muted hover:text-ink border border-line hover:border-ink transition-colors"
                 title="Dashboard Admin"

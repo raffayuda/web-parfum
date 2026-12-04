@@ -3,13 +3,17 @@ import { ArrowRight } from 'lucide-react';
 import { resolvePublicImageUrl } from '../../data/images';
 
 export interface HeroPerfumeOption {
+  id?: string;
   slug: string;
   edition: string;
   name: string;
   family: string;
   tagline: string;
+  typedText?: string;
   moodImage: string;
   bottleImage: string;
+  linkUrl?: string;
+  ctaLabel?: string;
   priceLabel: string;
   notesPreview?: string;
 }
@@ -23,6 +27,7 @@ interface HeroInteractiveProps {
   secondaryLink: string;
   showSecondaryCta?: boolean;
   heroBackdropUrl?: string;
+  autoplayMs?: number;
   perfumes: HeroPerfumeOption[];
 }
 
@@ -44,18 +49,22 @@ export const HeroInteractive: React.FC<HeroInteractiveProps> = ({
   secondaryLink,
   showSecondaryCta = true,
   heroBackdropUrl,
+  autoplayMs = 5600,
   perfumes,
 }) => {
-  const safePerfumes = useMemo(() => (perfumes || []).slice(0, 4), [perfumes]);
+  const safePerfumes = useMemo(() => perfumes || [], [perfumes]);
   const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0);
   const [isAutoCycling, setIsAutoCycling] = useState<boolean>(true);
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
 
-  const selectedPerfume = safePerfumes[activeSlideIndex] || null;
+  const selectedPerfume = safePerfumes[activeSlideIndex] || safePerfumes[0] || null;
 
   const currentTargetText = useMemo(() => {
     if (selectedPerfume) {
+      if (selectedPerfume.typedText && selectedPerfume.typedText.trim()) {
+        return selectedPerfume.typedText;
+      }
       return `${selectedPerfume.name} — ${selectedPerfume.tagline}`;
     }
     return POETIC_PHRASES[0];
@@ -119,12 +128,13 @@ export const HeroInteractive: React.FC<HeroInteractiveProps> = ({
   useEffect(() => {
     if (!isAutoCycling || isEditMode || prefersReducedMotion || safePerfumes.length <= 1) return;
 
+    const interval = Number.isFinite(autoplayMs) && autoplayMs >= 2000 ? autoplayMs : 5600;
     const timer = setInterval(() => {
       setActiveSlideIndex((prev) => (prev + 1) % safePerfumes.length);
-    }, 5600);
+    }, interval);
 
     return () => clearInterval(timer);
-  }, [isAutoCycling, isEditMode, prefersReducedMotion, safePerfumes.length]);
+  }, [isAutoCycling, isEditMode, prefersReducedMotion, safePerfumes.length, autoplayMs]);
 
   return (
     <section
@@ -140,7 +150,7 @@ export const HeroInteractive: React.FC<HeroInteractiveProps> = ({
         {safePerfumes.length > 0 ? (
           safePerfumes.map((perfume, idx) => (
             <picture
-              key={perfume.slug}
+              key={perfume.id || `${perfume.slug}-${idx}`}
               className={`absolute inset-0 block h-full w-full transition-opacity duration-1000 ease-out ${
                 activeSlideIndex === idx ? 'opacity-100' : 'opacity-0'
               }`}
@@ -237,7 +247,7 @@ export const HeroInteractive: React.FC<HeroInteractiveProps> = ({
                 const isActive = activeSlideIndex === idx;
                 return (
                   <button
-                    key={p.slug}
+                    key={p.id || `${p.slug}-${idx}`}
                     type="button"
                     onClick={() => {
                       setIsAutoCycling(false);
@@ -263,10 +273,11 @@ export const HeroInteractive: React.FC<HeroInteractiveProps> = ({
             <div className="flex items-center justify-between sm:justify-start gap-4 pr-14 sm:pr-0 text-[0.62rem] uppercase tracking-[0.14em] text-muted">
               {selectedPerfume && (
                 <a
-                  href={`/collection/${selectedPerfume.slug}/`}
+                  href={selectedPerfume.linkUrl || `/collection/${selectedPerfume.slug}/`}
                   className="font-medium text-ink hover:text-accent transition-colors underline underline-offset-4 truncate"
                 >
-                  Lihat {selectedPerfume.name} ({selectedPerfume.priceLabel})
+                  {selectedPerfume.ctaLabel ||
+                    `Lihat ${selectedPerfume.name} (${selectedPerfume.priceLabel})`}
                 </a>
               )}
               <button

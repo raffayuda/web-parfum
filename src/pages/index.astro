@@ -17,6 +17,7 @@ import { getGalleryItems } from '../../server/src/utils/gallery';
 import { site } from '../data/site';
 import { images, alts, resolvePublicImageUrl } from '../data/images';
 import { isScentFinderEnabled } from '../lib/scentFinder';
+import { resolveHeroCarouselConfig } from '../lib/heroCarousel';
 import { prisma } from '../../server/src/db';
 
 let dbSections: any[] = [];
@@ -26,6 +27,7 @@ let pageId: string | undefined = undefined;
 let dbPerfumes: any[] = [];
 let hiddenSections: string[] = [];
 let scentFinderEnabled = true;
+let siteSettingsContent: Record<string, any> | null = null;
 
 const allGalleryItems = await getGalleryItems();
 const featuredGallery = allGalleryItems.filter((item) => item.featured);
@@ -60,7 +62,8 @@ try {
     include: { sections: true },
   });
   if (settingsPage?.sections?.[0]?.contentData) {
-    scentFinderEnabled = isScentFinderEnabled(settingsPage.sections[0].contentData as any);
+    siteSettingsContent = settingsPage.sections[0].contentData as any;
+    scentFinderEnabled = isScentFinderEnabled(siteSettingsContent);
   }
 } catch (e) {
   // Graceful fallback to static if db is temporarily offline
@@ -142,24 +145,30 @@ const enrichedFromDb = dbPerfumes.map((dbFrag) => {
 
 const allActivePerfumes = enrichedFromDb.length > 0 ? enrichedFromDb : featured;
 
-const moodImageBySlug: Record<string, string> = {
-  emerald: '/images/hero/hero-emerald.webp',
-  'golden-de-brume': '/images/hero/hero-golden.webp',
-  rare: '/images/hero/hero-rare.webp',
-  'youth-lumina': '/images/hero/hero-youth.webp',
-};
+const heroCarouselConfig = resolveHeroCarouselConfig(siteSettingsContent, allActivePerfumes);
 
-const heroPerfumes: HeroPerfumeOption[] = allActivePerfumes.map((p: any) => ({
-  slug: p.slug,
-  edition: p.edition,
-  name: p.name,
-  family: p.family,
-  tagline: p.tagline,
-  moodImage: moodImageBySlug[p.slug] || p.macro || p.bottle,
-  bottleImage: p.bottle,
-  priceLabel: priceLabel(p.price),
-  notesPreview: [...(p.notes?.top || []), ...(p.notes?.heart || [])].slice(0, 3).join(' · '),
-}));
+const heroPerfumes: HeroPerfumeOption[] = heroCarouselConfig.slides.map((slide, idx) => {
+  const matchedPerfume = allActivePerfumes.find((p: any) => p.slug === slide.slug);
+  return {
+    id: slide.id,
+    slug: slide.slug,
+    edition: matchedPerfume?.edition || String(idx + 1).padStart(2, '0'),
+    name: slide.tabLabel,
+    family: matchedPerfume?.family || '',
+    tagline: matchedPerfume?.tagline || slide.typedText,
+    typedText: slide.typedText,
+    moodImage: slide.desktopImage,
+    bottleImage: slide.mobileImage,
+    linkUrl: slide.linkUrl,
+    ctaLabel: slide.ctaLabel,
+    priceLabel: matchedPerfume ? priceLabel(matchedPerfume.price) : '',
+    notesPreview: matchedPerfume
+      ? [...(matchedPerfume.notes?.top || []), ...(matchedPerfume.notes?.heart || [])]
+          .slice(0, 3)
+          .join(' · ')
+      : '',
+  };
+});
 
 const displayMaterials = allActivePerfumes.map((p: any) => ({
   name: p.material?.name || p.name,
@@ -323,6 +332,7 @@ const itemListSchema = {
       secondaryLink={heroSecondaryLink}
       showSecondaryCta={scentFinderEnabled || !heroSecondaryLink.includes('/find')}
       heroBackdropUrl={getImg('hero-bottle', '/images/hero/hero-emerald.webp')}
+      autoplayMs={heroCarouselConfig.autoplayMs}
       perfumes={heroPerfumes}
     />
   )}

@@ -15,6 +15,7 @@ import {
   HelpCircle,
   Compass,
   Camera,
+  Layers,
   UserCog,
   Database,
   Bell,
@@ -356,6 +357,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       items: [
         { id: 'catalog', label: 'Katalog Parfum & Stok', icon: Sparkles },
         { id: 'gallery', label: 'Galeri & Dokumentasi', icon: Camera },
+        { id: 'hero-carousel', label: 'Hero Carousel & Ketik', icon: Layers },
         { id: 'faq', label: 'Kelola FAQ (Tanya Jawab)', icon: HelpCircle },
         { id: 'scent-finder', label: 'Kuis Aroma (Scent Finder)', icon: Compass },
         { id: 'settings', label: 'Pengaturan Toko & Kontak', icon: Sliders },

@@ -12,6 +12,7 @@ import { CertificatesTab } from './components/CertificatesTab';
 import { SettingsTab } from './components/SettingsTab';
 import { FaqTab } from './components/FaqTab';
 import { ScentFinderTab } from './components/ScentFinderTab';
+import { HeroCarouselTab } from './components/HeroCarouselTab';
 import { GalleryTab } from './components/GalleryTab';
 import { AdminProfileTab } from './components/AdminProfileTab';
 import { BackupsTab } from './components/BackupsTab';
@@ -41,6 +42,7 @@ import {
   HelpCircle,
   Compass,
   Camera,
+  Layers,
   UserCog,
   Database,
 } from 'lucide-react';
@@ -226,6 +228,7 @@ const AdminDashboardInner: React.FC = () => {
       items: [
         { id: 'catalog', label: 'Katalog Parfum & Stok', icon: Sparkles },
         { id: 'gallery', label: 'Galeri & Dokumentasi', icon: Camera },
+        { id: 'hero-carousel', label: 'Hero Carousel & Ketik', icon: Layers },
         { id: 'faq', label: 'Kelola FAQ (Tanya Jawab)', icon: HelpCircle },
         { id: 'scent-finder', label: 'Kuis Aroma (Scent Finder)', icon: Compass },
         { id: 'settings', label: 'Pengaturan Toko & Kontak', icon: Sliders },
@@ -564,6 +567,7 @@ const AdminDashboardInner: React.FC = () => {
               {activeTab === 'overview' && <OverviewTab onNavigate={handleTabChange} />}
               {activeTab === 'catalog' && <CatalogTab />}
               {activeTab === 'gallery' && <GalleryTab />}
+              {activeTab === 'hero-carousel' && <HeroCarouselTab />}
               {activeTab === 'faq' && <FaqTab />}
               {activeTab === 'scent-finder' && <ScentFinderTab />}
               {activeTab === 'settings' && <SettingsTab />}

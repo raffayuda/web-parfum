@@ -13,6 +13,10 @@ import {
   DEFAULT_SCENT_FINDER_CONFIG,
   resolveScentFinderConfig,
 } from '../../../src/lib/scentFinder';
+import {
+  DEFAULT_HERO_CAROUSEL_CONFIG,
+  resolveHeroCarouselConfig,
+} from '../../../src/lib/heroCarousel';
 import { SectionTemplate } from '@prisma/client';
 
 export const defaultSettings = {
@@ -76,6 +80,7 @@ export const defaultSettings = {
   footerSocialHeading: 'Kabar terbaru dan catatan aroma OMOO.',
   copyright: '© 2026 Omoo Parfums. Jakarta, Indonesia. All rights reserved.',
   scentFinder: DEFAULT_SCENT_FINDER_CONFIG,
+  heroCarousel: DEFAULT_HERO_CAROUSEL_CONFIG,
 };
 
 function normalizeSettingsData(raw?: Record<string, any> | null) {
@@ -86,6 +91,7 @@ function normalizeSettingsData(raw?: Record<string, any> | null) {
   const qris = resolveQrisConfig(merged);
   const membershipEnabled = isMembershipFeatureEnabled(merged);
   const scentFinder = resolveScentFinderConfig(raw?.scentFinder ?? merged.scentFinder);
+  const heroCarousel = resolveHeroCarouselConfig(raw?.heroCarousel ?? merged.heroCarousel);
 
   const ig = socials.find((s: any) => s.platform.toLowerCase().includes('instagram'));
   const fb = socials.find((s: any) => s.platform.toLowerCase().includes('facebook'));
@@ -108,6 +114,7 @@ function normalizeSettingsData(raw?: Record<string, any> | null) {
     qrisMerchantName: qris.qrisMerchantName,
     qrisNmid: qris.qrisNmid,
     scentFinder,
+    heroCarousel,
   };
 }
 

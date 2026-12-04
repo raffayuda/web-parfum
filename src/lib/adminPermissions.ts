@@ -2,6 +2,7 @@ export type AdminMenuPermission =
   | 'overview'
   | 'catalog'
   | 'gallery'
+  | 'hero-carousel'
   | 'faq'
   | 'scent-finder'
   | 'settings'
@@ -38,6 +39,12 @@ export const ADMIN_MENU_PERMISSIONS: AdminPermissionOption[] = [
     label: 'Galeri & Dokumentasi',
     group: 'Produk & Toko',
     description: 'Kelola foto galeri kampanye & dokumentasi produk.',
+  },
+  {
+    id: 'hero-carousel',
+    label: 'Hero Carousel & Ketik',
+    group: 'Produk & Toko',
+    description: 'Ubah kalimat animasi ketik, foto background desktop & mobile di Hero.',
   },
   {
     id: 'faq',
